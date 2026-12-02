@@ -7,6 +7,7 @@
 #include "TFT_eSPI.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern const unsigned char *const deskFont;  // shim/glcdfont.cpp

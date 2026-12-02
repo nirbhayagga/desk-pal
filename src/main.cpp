@@ -139,7 +139,8 @@ time_t clockLastSaved() {
 }
 
 void clockSetEpoch(time_t t) {
-  const timeval tv = {t, 0};
+  timeval tv = {};  // tv_sec is a 32-bit long on Windows: set, not brace-initialized
+  tv.tv_sec = t;
   settimeofday(&tv, nullptr);
   saveClock();
   lastMin = -1;
@@ -189,7 +190,8 @@ void clockSetLocal(const tm &t) {
   tm c = t;
   c.tm_sec = 0;
   c.tm_isdst = -1;
-  const timeval tv = {mktime(&c), 0};
+  timeval tv = {};  // tv_sec is a 32-bit long on Windows: set, not brace-initialized
+  tv.tv_sec = mktime(&c);
   settimeofday(&tv, nullptr);
   saveClock();
   lastMin = -1;
@@ -1164,7 +1166,8 @@ static void runCommand(char *cmd, uint32_t now) {
     t.tm_sec = s2;
     t.tm_isdst = -1;
     esp_sntp_stop();  // or the next time sync undoes it; a restart brings the real time back
-    const timeval tv = {mktime(&t), 0};
+    timeval tv = {};  // tv_sec is a 32-bit long on Windows: set, not brace-initialized
+    tv.tv_sec = mktime(&t);
     settimeofday(&tv, nullptr);
     lastMin = -1;
   } else if (!strcmp(cmd, "wx off")) {
