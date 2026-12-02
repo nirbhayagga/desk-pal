@@ -4,7 +4,8 @@
 #   cmake --build build/desktop
 #
 # It needs SDL 3.2 or later (an installed one, or set DESK_FETCH_SDL to build it), zlib, and
-# Python 3 (desktop/stage.py prepares the firmware's sources: the public build, always).
+# Python 3 (desktop/stage.py prepares the firmware's sources: the public build, unless
+# DESK_PERSONAL is on).
 # ArduinoJson and TFT_eSPI's font come from PlatformIO's copies if a board build has fetched them,
 # or from GitHub.
 cmake_minimum_required(VERSION 3.20)
@@ -26,6 +27,18 @@ endif()
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(FW ${CMAKE_BINARY_DIR}/fw)
 option(DESK_FETCH_SDL "Build SDL 3 from source instead of using an installed one" OFF)
+# Your own build, with what the board's personal build uses (src/secrets.h, your pets and letters).
+# It never checks for new versions: a public release would replace your pals and letters. Give it
+# only to your own people; never put it in a release.
+option(DESK_PERSONAL "Build with your own settings, pets and letters (desktop/stage.py --personal)" OFF)
+# The public build says when GitHub has a newer release here; empty turns that off.
+set(DESK_RELEASES "nirbhayagga/desk-pal" CACHE STRING "GitHub repository (owner/name) to check for new releases")
+if(DESK_RELEASES AND NOT DESK_RELEASES MATCHES "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+  message(FATAL_ERROR "DESK_RELEASES is owner/name, like nirbhayagga/desk-pal")
+endif()
+if(DESK_PERSONAL AND EMSCRIPTEN)
+  message(FATAL_ERROR "DESK_PERSONAL is for the computer apps: the browser build ends up on a web server.")
+endif()
 set(DESK_LIBDEPS ${ROOT}/.pio/libdeps/app CACHE PATH "PlatformIO's library folder")
 
 include(FetchContent)
@@ -33,6 +46,9 @@ include(FetchContent)
 # ---- the firmware's sources, made ready by stage.py ----
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(STAGE ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/stage.py ${FW})
+if(DESK_PERSONAL)
+  list(APPEND STAGE --personal)
+endif()
 execute_process(COMMAND ${STAGE} RESULT_VARIABLE staged)
 if(staged)
   message(FATAL_ERROR "desktop/stage.py failed")
@@ -89,6 +105,10 @@ if(DESK_FETCH_SDL)
 endif()
 
 if(NOT EMSCRIPTEN)
+  if(WIN32)
+    # Windows has no zlib of its own: link it in, or the .exe won't start outside MSYS2 (CMake 3.24+).
+    set(ZLIB_USE_STATIC_LIBS ON)
+  endif()
   find_package(ZLIB REQUIRED)
   find_package(Threads REQUIRED)
 endif()
@@ -100,7 +120,11 @@ set(DESK_SOURCES
 add_executable(desk-pal WIN32 MACOSX_BUNDLE ${FW_SOURCES} ${DESK_SOURCES})
 add_dependencies(desk-pal stage)
 target_include_directories(desk-pal PRIVATE shim ${FW} ${ARDUINOJSON_SRC} ${CMAKE_CURRENT_SOURCE_DIR} ${TFT_ESPI_DIR})
-target_compile_definitions(desk-pal PRIVATE PUBLIC_BUILD=1 DESKTOP=1)
+if(DESK_PERSONAL)
+  target_compile_definitions(desk-pal PRIVATE DESKTOP=1)
+else()
+  target_compile_definitions(desk-pal PRIVATE PUBLIC_BUILD=1 DESKTOP=1 DESK_RELEASES="${DESK_RELEASES}")
+endif()
 # The board's own sources (and the desktop's stand-ins for its modules) get the time shims first.
 set_source_files_properties(${FW_SOURCES} net_desk.cpp netbg_desk.cpp PROPERTIES
   COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/shim/force.h")

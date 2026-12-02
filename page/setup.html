@@ -138,6 +138,7 @@ summary { font-weight: 600; cursor: pointer; }
 <input id="otaTok" type="password" autocomplete="off">
 <button type="button" id="otaCheck">Check for updates</button>
 <p class="note" id="otaMsg"></p>
+<p class="note"><a id="otaLink" hidden target="_blank" rel="noopener">Download it</a></p>
 </div>
 <p class="note">Leave these alone unless whoever gave you this asks. Saved keys are never shown again; leave a key empty to keep it.</p>
 </details>
@@ -230,9 +231,14 @@ function fill() {
   $("#ntfyTok").placeholder = st.ntfyTok ? "(saved)" : ""; $("#otaTok").placeholder = st.otaTok ? "(saved)" : "";
   $("#otaCheck").hidden = !st.otaOn; $("#otaMsg").textContent = st.otaMsg || "";
   $("#otaAuto").checked = st.otaAuto !== false; $("#otaAutoRow").style.display = st.otaOn ? "" : "none";
-  if (st.desktop) {  // the desktop app: no Wi-Fi to set up, no updates
-    for (const id of ["#wifiSec", "#otaBox"]) $(id).style.display = "none";
-    $("#msgSum").textContent = "Messages"; $("h1").textContent = "Desk Pal settings";
+  $("#otaLink").hidden = !st.otaLink; $("#otaLink").href = st.otaLink || "#";
+  if (st.desktop) {  // the desktop app: no Wi-Fi to set up; it doesn't update itself, but can say when a new version is out
+    $("#wifiSec").style.display = "none";
+    if (!st.otaOn) $("#otaBox").style.display = "none";
+    for (const id of ["otaUrl", "otaTok"]) for (const el of [$("#" + id), $(`label[for=${id}]`)]) el.style.display = "none";
+    $("label[for=otaAuto]").textContent = "Tell me when a new version is out (checks once a day)";
+    $("#otaCheck").textContent = "Check for a new version";
+    $("#msgSum").textContent = st.otaOn ? "Messages and new versions" : "Messages"; $("h1").textContent = "Desk Pal settings";
   }
 }
 
@@ -348,11 +354,18 @@ $("#ssid").onchange = () => { $("#ssidOther").style.display = $("#ssid").value =
 $("#remAdd").onclick = () => addRem({});
 $("#otaCheck").onclick = async () => {
   // The board checks between screen updates; if there's one, it installs it and restarts.
-  const before = st.otaMsg; $("#otaMsg").textContent = "Checking...";
+  const before = st.otaMsg, seq = st.otaSeq; $("#otaMsg").textContent = "Checking...";
   try { await api("/api/update", {}); } catch (e) { $("#otaMsg").textContent = "Couldn't reach the board."; return; }
   for (let i = 0; i < 40; i++) {
     await new Promise(r => setTimeout(r, 3000));
-    try { const s = await api("/api/state"); if (s.otaMsg && s.otaMsg !== before) { $("#otaMsg").textContent = s.otaMsg; if (!/Restarting/.test(s.otaMsg)) return; } }
+    try {
+      const s = await api("/api/state");
+      if (s.otaSeq !== seq || (s.otaMsg && s.otaMsg !== before)) {  // a finished check, even with the same answer as last time
+        $("#otaMsg").textContent = s.otaMsg || ""; $("#otaLink").hidden = !s.otaLink; $("#otaLink").href = s.otaLink || "#";
+        st.otaSeq = s.otaSeq; st.otaMsg = s.otaMsg;
+        if (!/Restarting/.test(s.otaMsg || "")) return;
+      }
+    }
     catch (e) { $("#otaMsg").textContent = "Restarting with the update..."; }
   }
 };

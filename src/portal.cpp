@@ -116,6 +116,8 @@ void buildState(JsonDocument &d) {
   d["otaOn"] = ota::enabled();
   d["otaAuto"] = cfg.otaAuto;
   d["otaMsg"] = ota::lastMessage();
+  d["otaSeq"] = ota::checks();
+  d["otaLink"] = ota::releaseUrl();
   d["clock"] = clockKnown() ? (long long)time(nullptr) : 0;
   JsonArray pets = d["pets"].to<JsonArray>();
   for (int i = 0; i < skinCount(); i++) {

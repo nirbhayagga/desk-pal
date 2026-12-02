@@ -397,6 +397,10 @@ static void otaProgress(const char *what, int pct) {
 
 static void runOta(bool install) {
   char msg[96];
+#ifdef DESKTOP  // the app only asks whether a new version is out, on a thread of its own (desktop/net_desk.cpp)
+  ota::check(false, msg, sizeof msg, nullptr);
+  return;
+#endif
   netbg::pause(true);  // the download wants the memory a second connection would take
   for (int i = 0; i < 200 && !netbg::idle(); i++) delay(50);
   canvas.deleteSprite();  // and HTTPS wants the band buffer's memory too (netbg.h)
@@ -835,8 +839,11 @@ static void minuteTick(const tm &t, uint32_t now) {
       if (cfg.talk && random(2)) petSay(talkLine(TK_FOUNTAIN), now, 4000, 1500);
     }
     if (fresh && reminders::due(t, remNow)) showReminder(now);
-    // Updates: once a night, at a minute after 3 AM that's this board's own.
+    // Updates: once a night, at a minute after 3 AM that's this board's own. (The desktop app
+    // keeps its own daily check: desktop/net_desk.cpp.)
+#ifndef DESKTOP
     if (minute == 180 + (int)(ESP.getEfuseMac() % 60) && net::online() && ota::enabled() && cfg.otaAuto) runOta(true);
+#endif
     if (t.tm_min == 0 && sodaTime(t)) petSoda(now);
     if (t.tm_mon == 0 && t.tm_mday == 1 && minute == 0) {  // midnight on New Year's
       static const char *const NY[] = {"Happy New Year!", "Woohoo!", "Best year yet!", "Cheers!", "Love you!"};

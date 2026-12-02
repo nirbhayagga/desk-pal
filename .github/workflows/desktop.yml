@@ -79,6 +79,13 @@ jobs:
           printf '%s' "$SCRIPT" > check.txt
           ./build/desk-pal.exe --headless check.txt
           test -s shot.png
+      - name: Check it needs only Windows' own DLLs
+        run: |
+          # The step above runs inside MSYS2, which has its DLLs on the path; a plain PC doesn't.
+          dump=$(command -v objdump || command -v llvm-objdump)
+          if "$dump" -p build/desk-pal.exe | grep -iE 'DLL Name: *(lib|sdl|zlib)'; then
+            echo "desk-pal.exe needs a DLL that isn't part of Windows"; exit 1
+          fi
       - name: Package
         run: |
           mkdir dist && cp build/desk-pal.exe LICENSE THIRD_PARTY_NOTICES.md dist/

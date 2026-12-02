@@ -16,5 +16,10 @@ bool enabled();                // a server and a key are set
 // Returns false on a failure; msg says what happened either way.
 bool check(bool install, char *msg, size_t n, void (*progress)(const char *what, int pct));
 const char *lastMessage();     // the last check's msg, for the phone page
+uint32_t checks();             // checks finished, so the page can tell a repeat answer from the last one
+// The desktop app: a newer release's version and its page, once a check has found one ("" until
+// then, and always "" on the board, which installs updates instead).
+const char *newVersion();
+const char *releaseUrl();
 
 }  // namespace ota

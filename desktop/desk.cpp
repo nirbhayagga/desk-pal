@@ -42,6 +42,7 @@
 #include <WebServer.h>
 #include "host.h"
 #include "letters.h"
+#include "ota.h"
 #include "pages.h"
 #include "proc.h"
 #include "settings.h"
@@ -732,8 +733,10 @@ void setWalk(bool on) {
 // ---- the tray menu ----
 
 SDL_Tray *tray = nullptr;
-SDL_TrayEntry *trayWalk = nullptr, *trayTop = nullptr, *traySound = nullptr;
-enum TrayAction { TRAY_NONE, TRAY_SHOW, TRAY_WALK, TRAY_TOP, TRAY_SOUND, TRAY_SETTINGS, TRAY_QUIT };
+SDL_TrayMenu *trayMenu = nullptr;
+SDL_TrayEntry *trayWalk = nullptr, *trayTop = nullptr, *traySound = nullptr, *trayNew = nullptr;
+std::string trayNewFor;  // the version trayNew is about
+enum TrayAction { TRAY_NONE, TRAY_SHOW, TRAY_WALK, TRAY_TOP, TRAY_SOUND, TRAY_SETTINGS, TRAY_NEW, TRAY_QUIT };
 std::atomic<int> trayAction{TRAY_NONE};
 
 void SDLCALL onTray(void *what, SDL_TrayEntry *) { trayAction = (int)(intptr_t)what; }
@@ -769,7 +772,7 @@ void trayStart() {
     SDL_DestroySurface(icon);
   }
   if (!tray) return;
-  SDL_TrayMenu *m = SDL_CreateTrayMenu(tray);
+  SDL_TrayMenu *m = trayMenu = SDL_CreateTrayMenu(tray);
   auto add = [&](const char *label, SDL_TrayEntryFlags f, TrayAction a) {
     SDL_TrayEntry *e = SDL_InsertTrayEntryAt(m, -1, label, f);
     if (e) SDL_SetTrayEntryCallback(e, onTray, (void *)(intptr_t)a);
@@ -785,7 +788,24 @@ void trayStart() {
 #endif
 }
 
+// A new version is out (net_desk.cpp found it): an item at the top of the menu opens its page.
+void trayNews() {
+  const char *v = ota::newVersion();
+  if (!trayMenu || !v[0] || trayNewFor == v) return;
+  trayNewFor = v;
+  const std::string label = std::string("Desk Pal ") + v + " is out: download it";
+  if (trayNew) {
+    SDL_SetTrayEntryLabel(trayNew, label.c_str());
+    return;
+  }
+  trayNew = SDL_InsertTrayEntryAt(trayMenu, 0, label.c_str(), SDL_TRAYENTRY_BUTTON);
+  if (!trayNew) return;
+  SDL_SetTrayEntryCallback(trayNew, onTray, (void *)(intptr_t)TRAY_NEW);
+  SDL_InsertTrayEntryAt(trayMenu, 1, nullptr, 0);  // a line under it
+}
+
 void traySync() {
+  trayNews();
   if (trayWalk) SDL_SetTrayEntryChecked(trayWalk, dp.walk);
   if (trayTop) SDL_SetTrayEntryChecked(trayTop, dp.top);
   if (traySound) SDL_SetTrayEntryChecked(traySound, dp.sound);
@@ -1012,6 +1032,10 @@ void host::notify(const char *title, const char *text) {
   if (!windowInFront()) desktopNotify(title, text);
 }
 
+void host::popup(const char *title, const char *text) { desktopNotify(title, text); }
+
+bool host::isHeadless() { return headless; }
+
 void host::heartSent(bool ok) {
   if (ok) {
     chime(1);
@@ -1171,6 +1195,9 @@ SDL_AppResult SDL_AppIterate(void *) {
     case TRAY_TOP: setTop(!dp.top), saveDeskPrefs(); break;
     case TRAY_SOUND: toggleSound(); break;
     case TRAY_SETTINGS: SDL_ShowWindow(win), openSettings(); break;
+    case TRAY_NEW:
+      if (ota::releaseUrl()[0]) host::openUrl(ota::releaseUrl());
+      break;
     case TRAY_QUIT: return SDL_APP_SUCCESS;
     default: break;
   }

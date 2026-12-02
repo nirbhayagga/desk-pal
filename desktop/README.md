@@ -4,7 +4,8 @@ The same clock and pixel pals as the board, in a window on Windows, macOS or Lin
 ARM), or in a browser. It runs the board's own firmware (`src/`), built for the computer, so it
 looks and behaves the same pixel for pixel. The mouse is the finger.
 
-It's the public build: the public pals, no personal letters, no saved Wi-Fi or keys.
+The releases are the public build: the public pals, no personal letters, no saved Wi-Fi or keys.
+For your own people there's a personal build with your pals and letters ([below](#your-own-build)).
 
 ## Getting it
 
@@ -44,6 +45,12 @@ Click the screen to touch it; everything works as on the board (tap the pal, the
 There's also a tray menu (the pal's face near the clock): show the clock, walk on the taskbar,
 always on top, sounds, settings, quit. On GNOME the tray needs the AppIndicator extension; the
 keys do the same things.
+
+**New versions:** the app doesn't update itself, but it asks GitHub for the latest release a
+minute after it starts and then once a day. When there's a newer one it shows one notification,
+an item at the top of the tray menu that opens the release page, and a line with a download link
+in settings (Messages and new versions). Untick "Tell me when a new version is out" there to stop
+the daily check; "Check for a new version" still asks.
 
 **The pal on the taskbar:** it walks back and forth along the top of the taskbar (the Dock on
 a Mac), looks around, waves, and sleeps at bedtime. Click it to pet it; double-click it for the
@@ -89,12 +96,36 @@ cmake --build build/desktop -j
   app for both kinds of Mac: `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`.
 - **Windows:** MSYS2's UCRT64 shell (CLANGARM64 on ARM):
   `pacboy -S toolchain:p cmake:p ninja:p zlib:p python:p`, then `-G Ninja -DDESK_FETCH_SDL=ON`.
-  The result is one `.exe` with nothing else to carry around.
+  The result is one `.exe` with nothing else to carry around (zlib and SDL are linked in).
+- **Windows, from Fedora:** a container with the MinGW cross compiler does it without changing the
+  computer: `podman run --rm --security-opt label=disable -v $PWD:/src -w /src
+  registry.fedoraproject.org/fedora:43 bash -c "dnf install -y mingw64-gcc-c++ mingw64-zlib-static
+  mingw64-winpthreads-static cmake make python3 && mingw64-cmake -S desktop -B build/win
+  -DDESK_FETCH_SDL=ON && cmake --build build/win -j"`.
 - **Browser:** with Emscripten, `emcmake cmake -S desktop -B build/web` and build. Serve
   `desk-pal.html`, `.js` and `.wasm` from any web server.
 
 `desktop/stage.py` copies `src/` into the build folder before each build and makes the public
 art pack, letters and pages there, so a board build's private files never get in.
+
+`-DDESK_RELEASES=owner/name` sets the GitHub repository the app checks for new versions (a fork's
+own); an empty one turns the check off.
+
+### Your own build
+
+`-DDESK_PERSONAL=ON` builds with what the board's personal build uses: `src/secrets.h`,
+`src/mine/`, your pets (`tools/mine/`) and your letters (`letters/letters.txt`). The update
+server's address, token and key are left out, and it never checks for new versions, since a public
+release would replace your pals and letters with the public ones. Give it to your own people only,
+and send them a new build when the letters change. Use a build folder of its own:
+
+```sh
+cmake -S desktop -B build/personal -DDESK_PERSONAL=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build/personal -j
+```
+
+With the Fedora container above, also mount the private repo your profile links point into
+(`tools/profile.py`'s default: add `-v $PWD/../cyd-gift-private:/cyd-gift-private:ro`).
 
 ## Screenshots without a window
 
@@ -124,4 +155,4 @@ with the library's drawing and font code so the pixels match), `XPT2046_Touchscr
 `Preferences` (a file), `WebServer` (the settings page, on this computer only), `HTTPClient`
 (the computer's `curl`, for weather and messages), and the clock and time zones
 (`shim/force.h`). `net_desk.cpp` and `netbg_desk.cpp` stand in for the Wi-Fi and background
-network modules. Firmware code that differs on the desktop is marked `#ifdef DESKTOP`.
+network modules; `net_desk.cpp` also has the new-version check. Firmware code that differs on the desktop is marked `#ifdef DESKTOP`.

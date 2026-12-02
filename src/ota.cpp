@@ -26,6 +26,7 @@ constexpr uint32_t TRIAL_MS = 120000;
 constexpr size_t CHUNK = 4096;
 bool trial = false;
 char last[72] = "";
+uint32_t finished = 0;  // checks done
 
 struct Sha256 {
   mbedtls_sha256_context c;
@@ -284,6 +285,10 @@ bool ota::loop(uint32_t now) {
   return true;
 }
 
+uint32_t ota::checks() { return finished; }
+const char *ota::newVersion() { return ""; }
+const char *ota::releaseUrl() { return ""; }
+
 bool ota::enabled() { return cfg.otaUrl[0] && sizeof(OTA_PUBKEY) > 1; }
 
 const char *ota::lastMessage() { return last; }
@@ -291,6 +296,7 @@ const char *ota::lastMessage() { return last; }
 namespace {
 bool done(bool ok, const char *msg) {
   snprintf(last, sizeof last, "%s", msg);
+  finished++;
   Serial.printf("ota: %s\n", msg);
   return ok;
 }
