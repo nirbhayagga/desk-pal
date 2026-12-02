@@ -58,7 +58,9 @@ setup) and scan the QR code with your phone.
 pio run -e public -t upload
 ```
 
-The public build never reads personal files, so it's what the web flasher installs.
+The public build never reads personal files. The web flasher installs the same build, plus
+nightly signed updates from the site (`env:site`, [ota/](ota/README.md)); builds from source
+never update themselves.
 
 ## Making it your own
 
