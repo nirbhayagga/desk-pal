@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk Pal</title>
+<meta name="description" content="A pixel-art desk clock with a little pal living in it, for the ESP32 Cheap Yellow Display. Install it from your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet">
+<script type="module" src="https://unpkg.com/esp-web-tools@{{ESP_WEB_TOOLS}}/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #241830; --panel: #33244a; --line: #54406e; --text: #fdecce; --dim: #c3b2d4;
+    --pink: #ff7aa2; --yellow: #ffd646; --mint: #96e8c4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1, h2, .pixel { font-family: "Silkscreen", ui-monospace, monospace; font-weight: 400; letter-spacing: .02em; }
+  h1 { font-size: clamp(40px, 9vw, 64px); line-height: 1; margin: 0 0 12px; color: var(--yellow); }
+  h2 { font-size: 22px; margin: 40px 0 12px; color: var(--pink); }
+  p { margin: 0 0 12px; }
+  a { color: var(--mint); }
+  .lede { font-size: 19px; color: var(--dim); max-width: 34em; }
+  .shots { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 0 12px; margin: 24px 0 8px; }
+  .shots img { flex: 0 0 auto; width: min(320px, 82vw); height: auto; aspect-ratio: 4 / 3; image-rendering: pixelated;
+               border: 3px solid var(--line); border-radius: 6px; scroll-snap-align: start; background: #000; }
+  .panel { background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 20px; margin: 16px 0; }
+  .install { text-align: center; }
+  .install button { font-family: "Silkscreen", ui-monospace, monospace; font-size: 22px; color: var(--bg); background: var(--yellow);
+                    border: 0; border-radius: 6px; padding: 14px 28px; cursor: pointer; box-shadow: 0 4px 0 #b8901c; }
+  .install button:hover { background: #ffe27a; }
+  .install button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b8901c; }
+  .install .note { color: var(--dim); font-size: 15px; margin-top: 14px; }
+  .warn { color: var(--pink); }
+  ol, ul { margin: 0 0 12px; padding-left: 1.3em; }
+  li { margin: 4px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .grid div { background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .grid b { display: block; color: var(--yellow); font-family: "Silkscreen", ui-monospace, monospace; font-weight: 400; margin-bottom: 4px; }
+  code { background: #00000040; padding: 1px 5px; border-radius: 4px; }
+  footer { margin-top: 48px; color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Desk Pal</h1>
+  <p class="lede">A pixel-art desk clock with a little pal living in it. It keeps the time, watches the weather,
+    brings you letters on special days, and dresses up for the holidays. It runs on a cheap ESP32 touchscreen.</p>
+
+  <div class="shots">
+{{GALLERY}}
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>An <b>ESP32-2432S028R</b> board, the 2.8" "Cheap Yellow Display" (about $15). Desk Pal is made for the
+      version with one micro-USB port. Boards with two USB ports have a different screen, and the colors may come out wrong.</li>
+    <li>A USB cable that carries data, not just power.</li>
+    <li>Chrome or Edge on a computer. Firefox, Safari and phones can't talk to USB devices from a web page.</li>
+  </ul>
+
+  <div class="panel install">
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">Install Desk Pal</button>
+      <span slot="unsupported" class="warn">This browser can't install it. Open this page in Chrome or Edge on a computer.</span>
+      <span slot="not-allowed" class="warn">Installing needs a secure page (https).</span>
+    </esp-web-install-button>
+    <p class="note">Plug the board in, press the button and pick its port. It takes about a minute.<br>Version {{VERSION}}</p>
+  </div>
+
+  <h2>Setting it up</h2>
+  <ol>
+    <li>After installing, the screen shows a QR code. Scan it with your phone to join the board's Wi-Fi, <code>Desk-Pal</code>.</li>
+    <li>The setup page opens by itself (or go to <code>192.168.4.1</code>). Add your Wi-Fi and pick your city.</li>
+    <li>Optional: your name, a birthday, an anniversary or a countdown, holidays, and who lives on your desk.</li>
+    <li>Save. The board joins your Wi-Fi, sets the clock, and your pal says hi.</li>
+  </ol>
+  <p>To change anything later, open the menu (the bar at the top of the screen), go to Settings and press Phone.</p>
+
+  <h2>What it does</h2>
+  <div class="grid">
+    <div><b>Clock and weather</b>Big pixel clock, today's weather and tomorrow's forecast, and a sky that follows the sun.</div>
+    <div><b>Eight pals</b>A polar bear, a capybara, a raccoon, a monkey, a kitten and more. Name them, feed them, dress them up.</div>
+    <div><b>Rooms</b>Your pal walks between the living room, the dining room at mealtimes, the game room, and bed at night.</div>
+    <div><b>Fifteen skylines</b>Las Vegas, New York, Tokyo, Kyoto, Paris, Mexico City, Agra and more, by day and by night.</div>
+    <div><b>Holidays</b>Outfits, decorations and letters for American, Mexican, Indian and Catholic holidays.</div>
+    <div><b>Little things</b>Reminders, a slot machine, speech bubbles in English, Spanish and Hindi, and messages from your phone.</div>
+  </div>
+
+  <h2>If it doesn't work</h2>
+  <ul>
+    <li><b>No port in the list:</b> try another cable, then install the board's USB driver (usually CH340, sometimes CP2102).</li>
+    <li><b>It can't connect:</b> hold the board's BOOT button while you press Install, and let go once it starts writing.</li>
+    <li><b>Wrong colors or a mirrored picture:</b> it's the two-port board with the other screen, which Desk Pal doesn't support yet.</li>
+    <li><b>Touch is off:</b> Settings, Touch setup, and tap the targets.</li>
+  </ul>
+
+  <footer>{{SOURCE}}Installed with <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a>.</footer>
+</main>
+</body>
+</html>

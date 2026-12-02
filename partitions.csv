@@ -1,0 +1,10 @@
+# The flash, 4 MB: two app slots for over-the-air updates, and the asset pack (pets and other
+# art, see src/pack.h) in its own partition so the app stays small. nvs and otadata sit where
+# min_spiffs.csv put them, so saved settings survive the change.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xe000,   0x2000,
+app0,     app,  ota_0,   0x10000,  0x1A0000,
+app1,     app,  ota_1,   0x1B0000, 0x1A0000,
+assets,   data, 0x40,    0x350000, 0xA0000,
+coredump, data, coredump,0x3F0000, 0x10000,

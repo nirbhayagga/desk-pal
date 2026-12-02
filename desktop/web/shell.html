@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk Pal demo</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #16141b; color: #d9d3e6; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; text-align: center; }
+  canvas { display: block; margin: 12px auto; max-width: 100%; height: auto; image-rendering: pixelated; outline: none; }
+  p { margin: 6px 0; color: #a59bc0; }
+  #status { min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+<canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+<p id="status">Loading...</p>
+<p>Click the screen to touch it. Hold <b>B</b> for the BOOT button, <b>H</b> for help.</p>
+</main>
+<script>
+  var Module = {
+    canvas: document.getElementById("canvas"),
+    setStatus: function (s) { document.getElementById("status").textContent = s; },
+    onRuntimeInitialized: function () { document.getElementById("status").textContent = ""; document.getElementById("canvas").focus(); },
+    print: function (s) { console.log(s); },
+    printErr: function (s) { console.warn(s); }
+  };
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

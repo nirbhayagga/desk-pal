@@ -1,0 +1,94 @@
+# Desk Pal
+
+A desk clock with pixel pals, for the ESP32 "Cheap Yellow Display" (ESP32-2432S028R), a small
+2.8-inch touch screen board. The pals live under the clock: they wander around, eat, nap at
+night, dress for the weather and the holidays, and bring letters on the days they're meant for.
+Behind them is a city skyline that follows the time of day and the weather.
+
+It started as a gift. This is the public version: the same firmware, with example pals and
+letters in place of personal ones.
+
+<p align="center"><img src="docs/media/newyear.gif" width="480" alt="The clock at midnight on New Year's, with fireworks, party hats and all the pals out"></p>
+
+| | | |
+| :---: | :---: | :---: |
+| <img src="docs/media/day.png" width="260" alt="Afternoon clock with sun, weather and a polar bear pal"> | <img src="docs/media/sunset.png" width="260" alt="Clock at sunset with a dinosaur pal"> | <img src="docs/media/night.png" width="260" alt="Clock at night with stars and a raccoon pal"> |
+| Day | Sunset | Night |
+| <img src="docs/media/rain.png" width="260" alt="Rainy afternoon, the monkey pal under an umbrella"> | <img src="docs/media/christmas.png" width="260" alt="Christmas Eve with a tree, gifts and a Santa hat"> | <img src="docs/media/halloween.png" width="260" alt="Halloween night with a pumpkin and a witch hat"> |
+| Rain | Christmas Eve | Halloween |
+| <img src="docs/media/menu.png" width="260" alt="The menu: food, drinks, dress up, rename, letters, slots, settings"> | <img src="docs/media/dress-up.png" width="260" alt="Choosing a pal's hat, scarf and shades"> | <img src="docs/media/rename.png" width="260" alt="Renaming a pal with the on-screen keyboard"> |
+| Menu | Dress up | Rename |
+
+## What it does
+
+- **Clock** for any time zone, set over the internet, with daylight saving.
+- **Weather** from [Open-Meteo](https://open-meteo.com): now, today's high and low and the chance
+  of rain, and tomorrow's at night. Rain gets umbrellas, cold gets scarves.
+- **Eight pals** (Snowball, Pepper, Bandit, Mango, Mochi, Jackpot, Biscuit, Fuzz). Feed them, give
+  them drinks, dress them up, rename them; hold the clock to switch who's out.
+- **Fifteen skylines:** Las Vegas, New York, Los Angeles, San Francisco, Chicago, Houston,
+  Seattle, Tokyo, Kyoto, Agra, New Delhi, Mexico City, Paris, London and Dubai.
+- **Holidays:** Halloween and Christmas all month, New Year's Eve fireworks at midnight,
+  Valentine's Day, St. Patrick's Day, Easter, the 4th of July, Thanksgiving and Lunar New Year,
+  plus optional Catholic, Mexican and Indian calendars.
+- **Dates that matter:** a days-together counter, a birthday and an anniversary (with a
+  countdown the week before), and a countdown to any date.
+- **Letters and messages:** letters arrive on their dates, and messages sent from a phone
+  through [ntfy](https://ntfy.sh) come in the same way, with a button to send a heart back.
+- **A slot machine**, auto-brightness from the board's light sensor, and a double tap on the
+  clock to turn the screen off.
+- **Setup from a phone:** the board makes its own Wi-Fi network and shows a QR code; the page
+  it opens sets up Wi-Fi, the city, names and dates.
+- **Signed updates over Wi-Fi** with automatic rollback ([ota/](ota/README.md)).
+- **On a computer too:** a desktop app for Windows, macOS and Linux (Intel and ARM), and a
+  browser version, running the same firmware ([desktop/](desktop/README.md)). On a computer, a
+  pal can also walk along the taskbar.
+
+## Getting it onto a board
+
+You need an ESP32-2432S028R and a USB cable.
+
+**From the browser:** open [deskpal.nirbhay.dev](https://deskpal.nirbhay.dev) in Chrome or Edge on a
+computer, plug in the board and press Install. Then tap the four targets on the screen (touch
+setup) and scan the QR code with your phone.
+
+**From source,** with [PlatformIO](https://platformio.org):
+
+```sh
+pio run -e public -t upload
+```
+
+The public build never reads personal files, so it's what the web flasher installs.
+
+## Making it your own
+
+The personal build (`pio run -e app -t upload`) adds things that stay out of this repository:
+
+- `src/secrets.h`, copied from `src/secrets.h.example`: names, dates, city, favorite drinks,
+  message topics and the update server.
+- `letters/letters.txt`: your own letters (format in `tools/make_letters.py`, example in
+  `letters/example.txt`).
+- Your own pals, drawn from the Aseprite template ([art/](art/README.md)) into `tools/mine/pals/`.
+
+`tools/profile.py` keeps those files in a separate private repository, one profile per board.
+
+## The repository
+
+| Folder | What's in it |
+| --- | --- |
+| `src/` | The firmware |
+| `page/` | The phone setup page, built into the firmware |
+| `tools/` | Build helpers: the art pack, letters, the web flasher, screenshots, update publishing, and `cyd.py` for testing a board over USB |
+| `art/` | The template for drawing a pal |
+| `letters/` | The holiday letters every build has, and an example |
+| `desktop/` | The desktop and browser app |
+| `web/` | The web flasher page |
+| `ota/` | The update server (a Cloudflare Worker) |
+| `docs/media/` | These screenshots, made by `tools/make_media.py` |
+
+## License
+
+MIT, see [LICENSE](LICENSE). Desk Pal is built with TFT_eSPI, XPT2046_Touchscreen, ArduinoJson,
+the ESP32 Arduino core, SDL and others, under their own licenses: see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Weather data by
+[Open-Meteo](https://open-meteo.com) (CC BY 4.0).

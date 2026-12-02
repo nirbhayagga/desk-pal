@@ -1,0 +1,275 @@
+# The pets' own letters, in every build: the holidays, her birthday and the anniversary,
+# December 2026 to December 2031. Format: tools/make_letters.py. A letter in letters.txt on
+# the same day replaces the one here. "birthday 2027" and "anniversary 2027" are skipped when
+# BIRTHDAY or TOGETHER_SINCE is empty in secrets.h. New letters can come with any update.
+# {soda} and {Soda} become SODA and SODA_CAP from secrets.h (her favorite drink), or "soda". {pets} lists the
+# pets' names (her own pets in her build).
+
+=== first | Welcome home!
+Hi! We're your new desk friends: {pets}. Hold the clock to switch who's out.
+
+We keep the time, watch the weather and the Strip, and dress up for the holidays. Tap us, feed us, and share a {soda} now and then.
+
+When a letter comes for you, one of us brings it over. Tap whoever is holding it to read it, and find old ones under Letters in the menu. <3
+
+# ---- 2026 ----
+
+=== 2026-12-25 | Merry Christmas!
+Merry Christmas! Our very first one together.
+
+We hung the lights, Snowball finally got some snow, and Jackpot already tried to open the presents. Twice.
+
+Thank you for giving us a home on your desk. <3
+
+# ---- 2027 ----
+
+=== 2027-01-01 | Happy New Year!
+Happy New Year!
+
+We stayed up for the fireworks. Well, Pepper fell asleep at 11:40, but the rest of us made it.
+
+Our resolution: more naps, more snacks, more {soda}. Yours can be anything you want. We'll cheer for it either way. <3
+
+=== 2027-02-14 | Happy Valentine's Day!
+Roses are red, the Strip is all lights, we love our human on all days and nights.
+
+Mango wrote that. It took all week. <3
+
+=== birthday 2027 | Happy birthday!
+Happy birthday!
+
+Today is all about you. We put on the party hats, Bandit found a cake (we didn't ask where), and Jackpot says your luck is extra good today.
+
+Make a wish. We're rooting for you. <3
+
+=== anniversary 2027 | Happy anniversary!
+{years} years together today!
+
+We've only been around for part of it, but we can tell. You two are our favorite thing to watch, even better than the fountains.
+
+Here's to many more. <3
+
+=== 2027-10-31 | Happy Halloween!
+Happy Halloween!
+
+Mango is a pumpkin this year. Bandit says a raccoon doesn't need a costume, because it already has a mask.
+
+Don't eat all the candy at once. Save some for us. <3
+
+=== thanksgiving 2027 | Happy Thanksgiving!
+Happy Thanksgiving!
+
+We're thankful for snacks, sunshine and the {soda} breaks. Mostly we're thankful for you.
+
+Pepper wants to know if there's pie. There's always room for pie. <3
+
+=== 2027-12-25 | Merry Christmas!
+Merry Christmas!
+
+Snowball waited all year for this: the snow, the lights, the hot cocoa. Mochi found the ribbon from the presents and won't give it back.
+
+We hope your day is cozy and full of people you love. <3
+
+# ---- 2028 ----
+
+=== 2028-01-01 | Happy New Year!
+Happy New Year!
+
+We counted down from ten and Jackpot got to one too early. We forgave Jackpot.
+
+A whole new year of watching the sky change colors with you. Let's make it a good one. <3
+
+=== 2028-02-14 | Happy Valentine's Day!
+Happy Valentine's Day!
+
+We tried to make you a card, but Mango ate the glitter glue. So here's a letter instead.
+
+You are loved. A lot. And not just by us. <3
+
+=== birthday 2028 | Happy birthday!
+Happy birthday!
+
+Another year older and somehow even cooler. We don't make the rules.
+
+We hope today has cake, people who love you, and at least one {soda}. <3
+
+=== anniversary 2028 | Happy {years} years!
+Happy anniversary!
+
+{years} years! That's a lot of days. We'd count them, but the clock already does that for us.
+
+Thank you for letting us be part of the story. <3
+
+=== 2028-10-31 | Happy Halloween!
+Happy Halloween!
+
+The bats are out and the moon looks spooky. Mochi wants to be a ghost, but Mochi is already white, so that's sort of cheating.
+
+Have a fun night, and hide the good candy from Bandit. <3
+
+=== thanksgiving 2028 | Happy Thanksgiving!
+Happy Thanksgiving!
+
+Pepper made a list of everything we're thankful for. It's mostly naps. But at the top, in big letters, it says you.
+
+Eat well and rest well. <3
+
+=== 2028-12-25 | Merry Christmas!
+Merry Christmas!
+
+We know the drill by now: lights up, stockings out, Jackpot banned from the presents.
+
+We hope you get everything on your list. <3
+
+# ---- 2029 ----
+
+=== 2029-01-01 | Happy New Year!
+Happy New Year!
+
+Fresh calendar, fresh start. We don't always know what year it is (the clock does that part), but we know we're happy to spend it with you.
+
+Cheers! <3
+
+=== 2029-02-14 | Happy Valentine's Day!
+Happy Valentine's Day!
+
+Snowball asked to write this one: you make the whole desk warmer. Which is a big deal, coming from a polar bear.
+
+Love you lots. <3
+
+=== birthday 2029 | Happy birthday!
+Happy birthday!
+
+Jackpot played the slots this morning and got three hearts. We're pretty sure that's a sign about your year.
+
+Have the best day. You deserve it. <3
+
+=== anniversary 2029 | Happy {years} years!
+Happy anniversary!
+
+{years} years together. We see the little things: the good mornings, the late nights, the laughing.
+
+It's our favorite show. Better than the fountains. <3
+
+=== 2029-10-31 | Happy Halloween!
+Happy Halloween!
+
+Bandit is going as a slot machine this year. Nobody knows how. We're all a little scared.
+
+Have a spooky, sweet night. <3
+
+=== thanksgiving 2029 | Happy Thanksgiving!
+Happy Thanksgiving!
+
+Today we're thankful for full bowls, sunny days, and the best human anyone ever had.
+
+Pepper says to save room for pie. Pepper says that every year. <3
+
+=== 2029-12-25 | Merry Christmas!
+Merry Christmas!
+
+Mochi climbed the tree. Mango helped. The tree is fine. Mostly.
+
+Thank you for another year of snacks, head pats and love. Have a cozy day. <3
+
+# ---- 2030 ----
+
+=== 2030-01-01 | Happy New Year!
+Happy New Year!
+
+2030 sounds like the future, doesn't it? Mango keeps asking where the flying cars are.
+
+Whatever this year brings, we'll be right here on your desk. <3
+
+=== 2030-02-14 | Happy Valentine's Day!
+Happy Valentine's Day!
+
+We asked around the Strip and it's official: nobody is as sweet as you.
+
+Except maybe {Soda}. But it's close. <3
+
+=== birthday 2030 | Happy birthday!
+Happy birthday!
+
+We had a meeting and took a vote. It's unanimous: you're the best. Jackpot voted twice, but it didn't change anything.
+
+Go have fun today. <3
+
+=== anniversary 2030 | Happy {years} years!
+Happy anniversary!
+
+{years} years! Snowball cried a little. It's fine. Polar bears are allowed to have feelings.
+
+Here's to the next {years}, and lots more after that. <3
+
+=== 2030-10-31 | Happy Halloween!
+Happy Halloween!
+
+The skeleton came out of the closet again. Mochi hissed at it. It's been a big night for everyone.
+
+Trick or treat! We'll take the treats, please. <3
+
+=== thanksgiving 2030 | Happy Thanksgiving!
+Happy Thanksgiving!
+
+Every year we make the same list, and every year you're still at the top.
+
+Eat too much and take a nap. That's what we'll be doing. <3
+
+=== 2030-12-25 | Merry Christmas!
+Merry Christmas!
+
+Jackpot started counting down to today in October. We're working on it.
+
+We hope your day is warm and bright, like the Strip at night. <3
+
+# ---- 2031 ----
+
+=== 2031-01-01 | Happy New Year!
+Happy New Year!
+
+We've watched a lot of sunrises from this desk. Every one was better because you were there.
+
+Let's go find some more. <3
+
+=== 2031-02-14 | Happy Valentine's Day!
+Happy Valentine's Day!
+
+Fun fact: the hearts on this screen are only a few pixels big. Yours is a lot bigger.
+
+We love you. <3
+
+=== birthday 2031 | Happy birthday!
+Happy birthday!
+
+Bandit wrapped a present for you. It's a sock. We're not sure whose sock.
+
+It's the thought that counts, and we think about you a lot. Have a wonderful day. <3
+
+=== anniversary 2031 | Happy {years} years!
+Happy anniversary!
+
+{years} years together. That's a lot of good mornings and good nights.
+
+We're so happy we get to see them. <3
+
+=== 2031-10-31 | Happy Halloween!
+Happy Halloween!
+
+This year we're all going as each other. Pepper is Mango, Mango is Snowball, and nobody wanted to be Bandit.
+
+Have a fun, spooky night. <3
+
+=== thanksgiving 2031 | Happy Thanksgiving!
+Happy Thanksgiving!
+
+We still haven't gotten tired of saying it: thank you for taking care of us.
+
+Now pass the pie. <3
+
+=== 2031-12-25 | Merry Christmas!
+Merry Christmas!
+
+We've been writing you letters for years now. They're all still under Letters in the menu if you want to read them again.
+
+And there might be more coming. Somebody keeps sending us updates. <3

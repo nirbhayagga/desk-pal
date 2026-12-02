@@ -1,0 +1,153 @@
+# Desk Pal for the computer: builds it for Linux, Windows and macOS (Intel and ARM each) and the
+# browser, checks that each one draws its screen, and attaches them to a release for a v* tag.
+name: desktop
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SCRIPT: |
+    time 2026-11-29 14:30:00
+    wait 3000
+    shot shot.png 1
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build zlib1g-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libgles-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
+      - name: Build
+        run: |
+          cmake -S desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDESK_FETCH_SDL=ON
+          cmake --build build
+      - name: Check it draws
+        run: |
+          printf '%s' "$SCRIPT" > check.txt
+          ./build/desk-pal --headless check.txt
+          test -s shot.png
+      - name: Package
+        run: tar -czf desk-pal-linux-${{ matrix.arch }}.tar.gz -C build desk-pal -C .. LICENSE THIRD_PARTY_NOTICES.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-pal-linux-${{ matrix.arch }}
+          path: desk-pal-linux-${{ matrix.arch }}.tar.gz
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, msystem: UCRT64, arch: x86_64 }
+          - { runner: windows-11-arm, msystem: CLANGARM64, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          pacboy: toolchain:p cmake:p ninja:p zlib:p python:p
+      - name: Build
+        run: |
+          cmake -S desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDESK_FETCH_SDL=ON
+          cmake --build build
+      - name: Check it draws
+        run: |
+          printf '%s' "$SCRIPT" > check.txt
+          ./build/desk-pal.exe --headless check.txt
+          test -s shot.png
+      - name: Package
+        run: |
+          mkdir dist && cp build/desk-pal.exe LICENSE THIRD_PARTY_NOTICES.md dist/
+          cd dist && python -c "import shutil; shutil.make_archive('../desk-pal-windows-${{ matrix.arch }}', 'zip', '.')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-pal-windows-${{ matrix.arch }}
+          path: desk-pal-windows-${{ matrix.arch }}.zip
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (one app for Apple silicon and Intel)
+        run: |
+          cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release -DDESK_FETCH_SDL=ON \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build -j4
+          mkdir -p "build/Desk Pal.app/Contents/Resources"
+          cp LICENSE THIRD_PARTY_NOTICES.md "build/Desk Pal.app/Contents/Resources/"
+          codesign --force --deep --sign - "build/Desk Pal.app"
+          lipo -info "build/Desk Pal.app/Contents/MacOS/Desk Pal"
+      - name: Check it draws
+        run: |
+          printf '%s' "$SCRIPT" > check.txt
+          "build/Desk Pal.app/Contents/MacOS/Desk Pal" --headless check.txt
+          test -s shot.png
+      - name: Package
+        run: ditto -c -k --keepParent "build/Desk Pal.app" desk-pal-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-pal-macos
+          path: desk-pal-macos.zip
+
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.10
+      - name: Build
+        run: |
+          emcmake cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j4
+      - name: Package
+        run: |
+          mkdir demo
+          cp build/desk-pal.js build/desk-pal.wasm LICENSE THIRD_PARTY_NOTICES.md demo/
+          cp build/desk-pal.html demo/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-pal-web
+          path: demo
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, macos, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist/desk-pal-web && zip -r ../../desk-pal-web.zip .)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes \
+            dist/desk-pal-linux-*/*.tar.gz dist/desk-pal-windows-*/*.zip dist/desk-pal-macos/*.zip desk-pal-web.zip

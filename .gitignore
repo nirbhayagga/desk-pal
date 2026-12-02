@@ -1,0 +1,14 @@
+.pio/
+.vscode/
+src/secrets.h
+letters/letters.txt
+src/letters_data.h
+src/setup_page.h
+src/build_info.h
+src/mine
+tools/mine
+src/fallback_pack.h
+build/
+.wrangler/
+ota/builds/
+src/site_ota.h

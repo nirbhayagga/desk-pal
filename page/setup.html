@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk pal setup</title>
+<style>
+:root { --bg: #1d1730; --panel: #2c2448; --line: #463a6e; --text: #f6f0ff; --dim: #b6a8d8; --pink: #ff7eb6; --yellow: #ffd866; --ok: #7ee0a0; --bad: #ff8a80; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 560px; margin: 0 auto; padding: 16px 16px 96px; }
+h1 { font-size: 24px; margin: 4px 0 2px; color: var(--pink); }
+h2 { font-size: 17px; margin: 0 0 10px; color: var(--yellow); }
+section, details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; }
+summary { font-weight: 600; color: var(--yellow); cursor: pointer; }
+label { display: block; margin: 10px 0 4px; color: var(--dim); font-size: 14px; }
+input, select, button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; width: 100%; }
+input[type=checkbox] { width: auto; margin-right: 8px; }
+.check { display: flex; align-items: center; color: var(--text); font-size: 16px; margin: 8px 0; }
+button { background: var(--line); font-weight: 600; cursor: pointer; }
+button.main { background: var(--pink); color: #2a1030; border: 0; }
+.row { display: flex; gap: 8px; }
+.checks { display: flex; gap: 18px; margin-top: 6px; }
+.rem { border-top: 1px solid var(--line, #3a2c52); padding: 10px 0; }
+.rem input, .rem select { margin-top: 6px; }
+.rem button { width: auto; margin: 6px 0 0 auto; display: block; padding: 6px 14px; font-size: 0.85em; background: transparent; border: 1px solid var(--line); color: var(--dim); }
+.checks label { display: flex; align-items: center; margin: 0; color: var(--text); }
+summary { font-weight: 600; cursor: pointer; }
+.row > * { flex: 1; }
+.note { color: var(--dim); font-size: 14px; margin: 6px 0 0; }
+.list button { text-align: left; margin: 4px 0; }
+.net { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.net button { width: auto; padding: 6px 12px; }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 16px; }
+#bar .row { max-width: 560px; margin: 0 auto; }
+#msg { text-align: center; min-height: 20px; margin-bottom: 8px; font-size: 14px; }
+.ok { color: var(--ok); } .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+<h1>Desk pal setup</h1>
+<p class="note" id="who"></p>
+
+<section id="wifiSec">
+<h2>Wi-Fi</h2>
+<p id="wstatus"></p>
+<div id="saved"></div>
+<label for="ssid">Add a network</label>
+<div class="row"><select id="ssid"><option value="">Pick a network...</option></select><button id="scan" style="flex:0 0 auto;width:auto">Look</button></div>
+<input id="ssidOther" placeholder="Network name" style="display:none;margin-top:8px">
+<input id="wpass" type="password" placeholder="Password" style="margin-top:8px" autocomplete="off">
+<button id="join" style="margin-top:8px">Connect</button>
+<p class="note">Up to four networks are kept (home, work, a phone's hotspot). It tries them by itself, and runs fine without any.</p>
+</section>
+
+<section>
+<h2>You</h2>
+<label for="name">Your name</label>
+<input id="name" maxlength="12" placeholder="For good mornings and the birthday card">
+<label>Birthday</label>
+<div class="row"><select id="bm"></select><select id="bd"></select></div>
+<label for="since">Together since</label>
+<input id="since" type="date">
+<p class="note">For the days-together count and the anniversary. Leave it empty to hide both.</p>
+<label for="cdName">Counting down to</label>
+<div class="row"><input id="cdName" maxlength="23" placeholder="our trip"><input id="cd" type="date"></div>
+</section>
+
+<section>
+<h2>Where</h2>
+<p id="where" class="note"></p>
+<label for="city">City, for the weather</label>
+<div class="row"><input id="city" placeholder="Las Vegas"><button id="find" style="flex:0 0 auto;width:auto">Find</button></div>
+<div id="cities" class="list"></div>
+<label for="city">Skyline</label>
+<select id="city"></select>
+<label>Temperature</label>
+<select id="fahr"><option value="1">Fahrenheit</option><option value="0">Celsius</option></select>
+<p class="note" id="tzline"></p>
+</section>
+
+<section>
+<h2>Pals</h2>
+<p class="note">The ones that live here are the ones you switch between (hold the clock). Visitors drop by now and then.</p>
+<div id="pets"></div>
+</section>
+
+<section>
+<h2>Reminders</h2>
+<p class="note">At the time, your pal says it in a bubble and it shows under the clock, until you tap down by your pal (or for half an hour).</p>
+<div id="rem"></div>
+<button type="button" id="remAdd">Add a reminder</button>
+</section>
+
+<section>
+<h2>Screen</h2>
+<div class="row"><div><label for="wake">Wake up</label><input id="wake" type="time"></div><div><label for="bed">Bedtime</label><input id="bed" type="time"></div></div>
+<label for="night">At night</label>
+<select id="night"><option value="0">Dim</option><option value="1">Clock only</option><option value="2">Off</option></select>
+<label for="bright">Brightness</label>
+<select id="bright"><option value="0">Auto (light sensor)</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option></select>
+<label for="scene">Room</label>
+<select id="scene"><option value="0">Auto (time and weather)</option><option value="1">Shuffle</option><option value="2">Always outside</option><option value="3">Always the living room</option><option value="4">Always the bedroom</option><option value="5">Always the dining room</option><option value="6">Always the game room</option></select>
+<label for="talk">Speech bubbles</label>
+<select id="talk"><option value="0">Off</option><option value="1">English</option><option value="2">English, Spanish and Hindi</option></select>
+<div class="row" id="mix"><div><label for="es">Spanish</label><select id="es"><option value="0">Never</option><option value="1">Mexican holidays</option><option value="2">Sometimes</option><option value="3">Often</option></select></div>
+<div><label for="hi">Hindi</label><select id="hi"><option value="0">Never</option><option value="1">Indian holidays</option><option value="2">Sometimes</option><option value="3">Often</option></select></div></div>
+<p class="note" id="mixnote">Either one comes up more on its own holidays (when that holiday group is on, below).</p>
+<div class="check"><input id="friends" type="checkbox"><label for="friends" style="margin:0;color:var(--text)">Friends drop by</label></div>
+<div class="check"><input id="crave" type="checkbox"><label for="crave" style="margin:0;color:var(--text)">Cravings (now and then a pal wants a certain dish or drink)</label></div>
+</section>
+
+<section>
+<h2>Holidays</h2>
+<p class="note">US holidays, Easter, St. Patrick's Day and Lunar New Year are always on.</p>
+<div class="check"><input id="h1" type="checkbox"><label for="h1" style="margin:0;color:var(--text)">Catholic (Epiphany, Mardi Gras, Holy Week, All Saints...)</label></div>
+<div class="check"><input id="h2" type="checkbox"><label for="h2" style="margin:0;color:var(--text)">Mexican (Reyes, Día de las Madres, Muertos, Posadas...)</label></div>
+<div class="check"><input id="h4" type="checkbox"><label for="h4" style="margin:0;color:var(--text)">Indian (Holi, Rakhi, Diwali, Republic Day...)</label></div>
+</section>
+
+<details>
+<summary id="msgSum">Messages and updates</summary>
+<div class="check"><input id="ntfyOn" type="checkbox"><label for="ntfyOn" style="margin:0;color:var(--text)">Check for messages (off keeps the settings below)</label></div>
+<label for="ntfySrv">Message server (ntfy)</label>
+<input id="ntfySrv" placeholder="https://ntfy.sh" autocapitalize="off">
+<label for="ntfyTopic">Topic for messages</label>
+<input id="ntfyTopic" autocapitalize="off" spellcheck="false">
+<label for="ntfyReply">Topic for hearts back</label>
+<input id="ntfyReply" autocapitalize="off" spellcheck="false">
+<label for="ntfyTok">Access token</label>
+<input id="ntfyTok" type="password" autocomplete="off">
+<div id="otaBox">
+<div class="check" id="otaAutoRow"><input id="otaAuto" type="checkbox"><label for="otaAuto" style="margin:0;color:var(--text)">Install updates automatically (checks once a night)</label></div>
+<label for="otaUrl">Update server</label>
+<input id="otaUrl" autocapitalize="off" spellcheck="false">
+<label for="otaTok">Update key</label>
+<input id="otaTok" type="password" autocomplete="off">
+<button type="button" id="otaCheck">Check for updates</button>
+<p class="note" id="otaMsg"></p>
+</div>
+<p class="note">Leave these alone unless whoever gave you this asks. Saved keys are never shown again; leave a key empty to keep it.</p>
+</details>
+<p class="note" id="ver"></p>
+</main>
+
+<div id="bar">
+<div id="msg"></div>
+<div class="row"><button id="save" class="main">Save</button><button id="done">Done</button></div>
+</div>
+
+<script>
+const ZONES = /*ZONES*/{};
+const $ = s => document.querySelector(s);
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+let st = null, pick = null;
+
+function say(t, cls) { const m = $("#msg"); m.textContent = t; m.className = cls || ""; }
+function mins(v) { if (!v) return null; const [h, m] = v.split(":").map(Number); return h * 60 + m; }
+function hhmm(n) { return String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0"); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  return r.json();
+}
+function phoneZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } }
+
+function showMix() { const on = $("#talk").value === "2"; $("#mix").style.display = on ? "flex" : "none"; $("#mixnote").style.display = on ? "block" : "none"; }
+
+function fillWifi(w) {
+  $("#wstatus").textContent = w.status;
+  $("#wstatus").className = w.online ? "ok" : "";
+  const box = $("#saved"); box.textContent = "";
+  w.saved.forEach((name, i) => {
+    const row = document.createElement("div"); row.className = "net";
+    const span = document.createElement("span"); span.textContent = name;
+    const b = document.createElement("button"); b.textContent = "Forget";
+    b.onclick = async () => { if (confirm("Forget " + name + "?")) { await api("/api/forget", {i}); refresh(); } };
+    row.append(span, b); box.append(row);
+  });
+}
+
+function fill() {
+  $("#who").textContent = "Connected to " + st.device + ". Changes take effect when you tap Save.";
+  $("#ver").textContent = "Firmware " + st.version;
+  fillWifi(st.wifi);
+  $("#name").value = st.name;
+  const [m, d] = st.bday ? st.bday.split("-").map(Number) : [0, 0];
+  $("#bm").value = m; $("#bd").value = d;
+  $("#since").value = st.since; $("#cd").value = st.cd; $("#cdName").value = st.cdName;
+  $("#where").textContent = st.place ? "Weather for " + st.place + "." : (st.lat ? "Weather for " + st.lat + ", " + st.lon + "." : "No city yet, so no weather.");
+  $("#fahr").value = st.fahr ? "1" : "0";
+  const city = $("#city"); city.textContent = "";
+  for (const [v, t] of [["", "Automatic (the nearest one to your city)"], ...st.cities.map(c => [c, c])]) {
+    const o = document.createElement("option"); o.value = v; o.textContent = t; city.append(o);
+  }
+  city.value = st.city;
+  const pz = phoneZone();
+  $("#tzline").textContent = pz && ZONES[pz] ? "Time zone: " + pz + " (from this phone" + (st.tzName && st.tzName !== pz ? "; it was " + st.tzName : "") + ")." : "Time zone: " + (st.tzName || st.tz) + ".";
+  const pets = $("#pets"); pets.textContent = "";
+  const groups = {};
+  st.pets.forEach((p, i) => (groups[p.group] = groups[p.group] || []).push([p, i]));
+  const box = (id, text, on) => {
+    const l = document.createElement("label"), c = document.createElement("input");
+    c.type = "checkbox"; c.id = id; c.checked = on; l.append(c, text); return l;
+  };
+  for (const [g, list] of Object.entries(groups)) {
+    const d = document.createElement("details"), s = document.createElement("summary");
+    const here = list.filter(([p]) => p.home).length;
+    s.textContent = g + " (" + list.length + (here ? ", " + here + " here" : "") + ")";
+    d.open = here > 0 || Object.keys(groups).length === 1;
+    d.append(s);
+    for (const [p, i] of list) {
+      const l = document.createElement("label"); l.textContent = p.kind; l.htmlFor = "pet" + i;
+      const inp = document.createElement("input"); inp.id = "pet" + i; inp.maxLength = 10; inp.placeholder = p.nick; inp.value = p.name;
+      const row = document.createElement("div"); row.className = "checks";
+      row.append(box("home" + i, "Lives here", p.home), box("visit" + i, "Visits", p.visit));
+      d.append(l, inp, row);
+    }
+    pets.append(d);
+  }
+  $("#rem").textContent = "";
+  for (const r of st.rem) addRem(r);
+  $("#wake").value = hhmm(st.wake); $("#bed").value = hhmm(st.bed);
+  for (const k of ["night", "bright", "scene", "talk", "es", "hi"]) $("#" + k).value = String(st[k]);
+  showMix();
+  $("#friends").checked = st.friends;
+  $("#crave").checked = st.crave;
+  for (const b of [1, 2, 4]) $("#h" + b).checked = (st.hol & b) !== 0;
+  $("#ntfyOn").checked = st.ntfyOn; $("#ntfySrv").value = st.ntfySrv; $("#ntfyTopic").value = st.ntfyTopic; $("#ntfyReply").value = st.ntfyReply; $("#otaUrl").value = st.otaUrl;
+  $("#ntfyTok").placeholder = st.ntfyTok ? "(saved)" : ""; $("#otaTok").placeholder = st.otaTok ? "(saved)" : "";
+  $("#otaCheck").hidden = !st.otaOn; $("#otaMsg").textContent = st.otaMsg || "";
+  $("#otaAuto").checked = st.otaAuto !== false; $("#otaAutoRow").style.display = st.otaOn ? "" : "none";
+  if (st.desktop) {  // the desktop app: no Wi-Fi to set up, no updates
+    for (const id of ["#wifiSec", "#otaBox"]) $(id).style.display = "none";
+    $("#msgSum").textContent = "Messages"; $("h1").textContent = "Desk Pal settings";
+  }
+}
+
+const REM_DAYS = [[127, "Every day"], [62, "Weekdays"], [65, "Weekends"], [2, "Mondays"], [4, "Tuesdays"], [8, "Wednesdays"],
+                  [16, "Thursdays"], [32, "Fridays"], [64, "Saturdays"], [1, "Sundays"], [0, "Once"]];
+function addRem(r) {
+  const box = $("#rem");
+  if (box.children.length >= 8) return;
+  const d = document.createElement("div"); d.className = "rem";
+  const t = document.createElement("input"); t.type = "time"; t.value = r.t || "09:00";
+  const days = document.createElement("select");
+  for (const [v, label] of REM_DAYS) { const o = document.createElement("option"); o.value = v; o.textContent = label; days.append(o); }
+  if (!REM_DAYS.some(([v]) => v === r.days)) { const o = document.createElement("option"); o.value = r.days; o.textContent = "Some days"; days.append(o); }
+  days.value = String(r.days ?? 127);
+  const date = document.createElement("input"); date.type = "date"; date.value = r.date || "";
+  const text = document.createElement("input"); text.maxLength = 32; text.placeholder = "Take a break"; text.value = r.text || "";
+  const del = document.createElement("button"); del.type = "button"; del.textContent = "Remove"; del.onclick = () => { d.remove(); remButton(); };
+  const showDate = () => { date.hidden = days.value !== "0"; };
+  days.onchange = showDate; showDate();
+  const row = document.createElement("div"); row.className = "row"; row.append(t, days, date);
+  d.append(row, text, del);
+  d.get = () => ({ t: t.value, days: Number(days.value), date: date.value, text: text.value.trim() });
+  box.append(d);
+  remButton();
+}
+function remButton() { $("#remAdd").disabled = $("#rem").children.length >= 8; }
+
+async function refresh() { try { fillWifi((await api("/api/state")).wifi); } catch (e) {} }
+
+async function save() {
+  const bm = Number($("#bm").value), bd = Number($("#bd").value);
+  const body = {
+    name: $("#name").value.trim(), since: $("#since").value, cd: $("#cd").value, cdName: $("#cdName").value.trim(),
+    bday: bm && bd ? String(bm).padStart(2, "0") + "-" + String(bd).padStart(2, "0") : "",
+    fahr: $("#fahr").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked,
+    night: Number($("#night").value), bright: Number($("#bright").value), scene: Number($("#scene").value), talk: Number($("#talk").value),
+    es: Number($("#es").value), hi: Number($("#hi").value),
+    hol: ($("#h1").checked ? 1 : 0) | ($("#h2").checked ? 2 : 0) | ($("#h4").checked ? 4 : 0),
+    pets: st.pets.map((p, i) => ({ name: $("#pet" + i).value.trim(), home: $("#home" + i).checked, visit: $("#visit" + i).checked })),
+    rem: [...$("#rem").children].map(d => d.get()).filter(r => r.text || r.t),
+    ntfyOn: $("#ntfyOn").checked, ntfySrv: $("#ntfySrv").value.trim(), ntfyTopic: $("#ntfyTopic").value.trim(), ntfyReply: $("#ntfyReply").value.trim(),
+    otaUrl: $("#otaUrl").value.trim(), otaAuto: $("#otaAuto").checked, now: Math.floor(Date.now() / 1000),
+  };
+  const w = mins($("#wake").value), b = mins($("#bed").value);
+  if (w !== null) body.wake = w;
+  if (b !== null) body.bed = b;
+  if ($("#ntfyTok").value) body.ntfyTok = $("#ntfyTok").value.trim();
+  if ($("#otaTok").value) body.otaTok = $("#otaTok").value.trim();
+  const zone = pick ? pick.timezone : phoneZone();
+  if (zone && ZONES[zone]) { body.tz = ZONES[zone]; body.tzName = zone; }
+  if (pick) { body.place = [pick.name, pick.admin1].filter(Boolean).join(", "); body.lat = pick.latitude.toFixed(4); body.lon = pick.longitude.toFixed(4); }
+  say("Saving...");
+  try {
+    const r = await api("/api/save", body);
+    if (r.ok) { say("Saved! Look at the screen.", "ok"); st = await api("/api/state"); pick = null; $("#cities").textContent = ""; fill(); }
+    else say(r.error, "bad");
+  } catch (e) { say("Couldn't reach the board. Still on its Wi-Fi?", "bad"); }
+}
+
+async function findCity() {
+  const q = $("#city").value.trim(); if (!q) return;
+  say("Looking...");
+  const r = await api("/api/city?q=" + encodeURIComponent(q));
+  const box = $("#cities"); box.textContent = "";
+  if (r.ok === false) { say(r.error, "bad"); return; }
+  if (!r.found.length) { say("Nothing found. Try the nearest bigger city.", "bad"); return; }
+  say("");
+  r.found.forEach(c => {
+    const b = document.createElement("button");
+    b.textContent = [c.name, c.admin1, c.country].filter(Boolean).join(", ");
+    b.onclick = () => { pick = c; box.textContent = ""; $("#where").textContent = "Weather for " + b.textContent + " (tap Save)."; $("#tzline").textContent = "Time zone: " + c.timezone + "."; };
+    box.append(b);
+  });
+}
+
+async function scan() {
+  say("Looking for networks...");
+  for (let i = 0; i < 12; i++) {
+    const r = await api("/api/scan");
+    if (r.found) {
+      const sel = $("#ssid"); sel.textContent = "";
+      sel.append(new Option("Pick a network...", ""));
+      r.found.sort((a, b) => b.rssi - a.rssi).forEach(n => sel.append(new Option(n.ssid + (n.open ? " (open)" : ""), n.ssid)));
+      sel.append(new Option("Other (hidden network)...", "*"));
+      say(r.found.length + " found.");
+      return;
+    }
+    await new Promise(ok => setTimeout(ok, 1000));
+  }
+  say("No answer. Try again?", "bad");
+}
+
+async function join() {
+  const ssid = $("#ssid").value === "*" ? $("#ssidOther").value.trim() : $("#ssid").value;
+  if (!ssid) { say("Pick a network first.", "bad"); return; }
+  const r = await api("/api/wifi", {ssid, pass: $("#wpass").value});
+  if (!r.ok) { say(r.error, "bad"); return; }
+  $("#wpass").value = "";
+  say("Trying " + ssid + "...");
+}
+
+async function done() {
+  await save();
+  try { await api("/api/done", {}); } catch (e) {}
+  document.body.innerHTML = '<main><h1>All set!</h1><p>The board turns its setup Wi-Fi off now, and your phone goes back to its usual network.</p></main>';
+}
+
+const bm = $("#bm"), bd = $("#bd");
+bm.append(new Option("Month", "0")); MONTHS.forEach((m, i) => bm.append(new Option(m, String(i + 1))));
+bd.append(new Option("Day", "0")); for (let d = 1; d <= 31; d++) bd.append(new Option(String(d), String(d)));
+$("#talk").onchange = showMix;
+$("#ssid").onchange = () => { $("#ssidOther").style.display = $("#ssid").value === "*" ? "block" : "none"; };
+$("#remAdd").onclick = () => addRem({});
+$("#otaCheck").onclick = async () => {
+  // The board checks between screen updates; if there's one, it installs it and restarts.
+  const before = st.otaMsg; $("#otaMsg").textContent = "Checking...";
+  try { await api("/api/update", {}); } catch (e) { $("#otaMsg").textContent = "Couldn't reach the board."; return; }
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    try { const s = await api("/api/state"); if (s.otaMsg && s.otaMsg !== before) { $("#otaMsg").textContent = s.otaMsg; if (!/Restarting/.test(s.otaMsg)) return; } }
+    catch (e) { $("#otaMsg").textContent = "Restarting with the update..."; }
+  }
+};
+$("#scan").onclick = scan; $("#join").onclick = join; $("#find").onclick = findCity; $("#save").onclick = save; $("#done").onclick = done;
+$("#city").onkeydown = e => { if (e.key === "Enter") findCity(); };
+api("/api/state").then(s => { st = s; fill(); scan(); }).catch(() => say("Couldn't reach the board.", "bad"));
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>

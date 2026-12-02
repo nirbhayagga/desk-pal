@@ -1,0 +1,17 @@
+# The update server (README.md). Deploy it with `python3 -I -B tools/ota_publish.py deploy` from
+# the repo root: that runs `npx wrangler deploy` here, then checks that no file is public.
+name = "cyd-ota"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false  # no extra per-version addresses
+# To serve it from your own domain instead, uncomment and set the name:
+# routes = [{ pattern = "ota.example.com", custom_domain = true }]
+
+# The signed builds go up with the Worker as its static assets (ota_publish.py stages them into
+# builds/<channel>/). run_worker_first sends every request through worker.js first, and it serves
+# a file only to a token for that channel. Without it, Cloudflare would serve the files to anyone.
+[assets]
+directory = "./builds"
+binding = "ASSETS"
+run_worker_first = true

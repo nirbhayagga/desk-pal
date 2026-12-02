@@ -1,0 +1,134 @@
+// What a build starts with. Everything here can be changed later on the device (Settings, or
+// the phone page), and what she sets there wins. src/secrets.h (private, in .gitignore, optional)
+// can #define any of these first; a public build (-D PUBLIC_BUILD) never reads it.
+#pragma once
+#if !defined(PUBLIC_BUILD) && __has_include("secrets.h")
+#include "secrets.h"
+#define PERSONAL_BUILD 1
+#else
+#define PERSONAL_BUILD 0
+#endif
+#ifdef SITE_BUILD  // the web flasher's build (platformio.ini env:site): updates from the site
+#if !__has_include("site_ota.h")
+#error "env:site needs src/site_ota.h, which tools/pio_prebuild.py writes"
+#endif
+#include "site_ota.h"
+#endif
+
+#ifndef DEVICE_NAME
+#define DEVICE_NAME "Desk-Pal"  // the name of its setup hotspot
+#endif
+#ifndef HER_NAME
+#define HER_NAME ""  // for greetings and the birthday card
+#endif
+#ifndef TOGETHER_SINCE
+#define TOGETHER_SINCE ""  // YYYY-MM-DD: the days-together count, the anniversary card ("" hides both)
+#endif
+#ifndef BIRTHDAY
+#define BIRTHDAY ""  // MM-DD: the birthday card, cake and party hat
+#endif
+#ifndef COUNTDOWN_DATE
+#define COUNTDOWN_DATE ""  // YYYY-MM-DD: "12 days until <name>" ("" hides it)
+#endif
+#ifndef COUNTDOWN_NAME
+#define COUNTDOWN_NAME ""
+#endif
+#ifndef TZ_POSIX
+#define TZ_POSIX "PST8PDT,M3.2.0,M11.1.0"  // Pacific time; the phone page sets the phone's own zone
+#endif
+#ifndef WEATHER_LAT
+#define WEATHER_LAT ""  // "" = no weather until a city is set
+#endif
+#ifndef WEATHER_LON
+#define WEATHER_LON ""
+#endif
+#ifndef PLACE_NAME
+#define PLACE_NAME ""  // shown on the phone page
+#endif
+#ifndef USE_FAHRENHEIT
+#define USE_FAHRENHEIT 1
+#endif
+#ifndef SLEEP_HOUR
+#define SLEEP_HOUR 23
+#endif
+#ifndef WAKE_HOUR
+#define WAKE_HOUR 7
+#endif
+#ifndef NIGHT_BRIGHTNESS
+#define NIGHT_BRIGHTNESS 40  // 0-255 when the night setting is "Dim"
+#endif
+// Holiday groups beyond the US ones (1 = on); she can switch them on the phone page.
+#ifndef HOLIDAYS_CATHOLIC
+#define HOLIDAYS_CATHOLIC PERSONAL_BUILD
+#endif
+#ifndef HOLIDAYS_MEXICAN
+#define HOLIDAYS_MEXICAN PERSONAL_BUILD
+#endif
+#ifndef HOLIDAYS_INDIAN
+#define HOLIDAYS_INDIAN PERSONAL_BUILD
+#endif
+#ifndef BUBBLE_LANGUAGES
+#define BUBBLE_LANGUAGES (PERSONAL_BUILD ? 2 : 1)  // 1: English, 2: English with Spanish and Hindi
+#endif
+// How often each shows up when bubbles are mixed: 0 never, 1 only on its holidays (Mexican or
+// Indian, when that group is on), 2 sometimes (1 in 10), 3 often (1 in 5). On its holidays it
+// comes up more either way.
+#ifndef BUBBLES_SPANISH
+#define BUBBLES_SPANISH 3
+#endif
+#ifndef BUBBLES_HINDI
+#define BUBBLES_HINDI 2
+#endif
+// The skyline: "" picks the nearest city in the asset pack to the weather's place (Las Vegas
+// when none is close), or name one: "Las Vegas" (built in), "Tokyo", "Kyoto", "Paris"...
+#ifndef SKYLINE_CITY
+#define SKYLINE_CITY ""
+#endif
+// Which pets live on this board (hold the clock to switch between them) and which drop by as
+// friends: pet names or groups from the asset pack, comma-separated ("Originals, Mochi, Pepper").
+// Empty means all of them. Both can be changed on the phone page.
+#ifndef PETS_HOME
+#define PETS_HOME ""
+#endif
+#ifndef PETS_VISIT
+#define PETS_VISIT ""
+#endif
+// Drinks by name (set your favorites in secrets.h); SODA_CAP starts a sentence.
+#ifndef SODA
+#define SODA "soda"
+#define SODA_CAP "Soda"
+#endif
+#ifndef COLA
+#define COLA "cola"
+#define COLA_CAP "Cola"
+#endif
+// Now and then a pet craves a dish or a drink (no harm if she doesn't notice).
+#ifndef CRAVINGS
+#define CRAVINGS 1
+#endif
+// Messages (ntfy): "" leaves them off. A long random topic acts as a password on a shared server.
+#ifndef NTFY_SERVER
+#define NTFY_SERVER ""  // e.g. "https://ntfy.sh" or your own
+#endif
+#ifndef NTFY_TOPIC
+#define NTFY_TOPIC ""  // messages to her
+#endif
+#ifndef NTFY_REPLY_TOPIC
+#define NTFY_REPLY_TOPIC ""  // hearts back from her
+#endif
+#ifndef NTFY_TOKEN
+#define NTFY_TOKEN ""  // an access token, for a server with logins
+#endif
+// Updates over Wi-Fi: "" leaves them off (see ota/README.md).
+#ifndef OTA_URL
+#define OTA_URL ""  // e.g. "https://cyd-ota.example.workers.dev"
+#endif
+#ifndef OTA_TOKEN
+#define OTA_TOKEN ""  // this device's key for the update server
+#endif
+#ifndef OTA_CHANNEL
+#define OTA_CHANNEL "main"  // the update server folder this board follows; a manifest for another is refused
+#endif
+#ifndef OTA_PUBKEY
+#define OTA_PUBKEY ""  // the PEM public key manifests are signed with (tools/ota_publish.py keygen); "": no updates
+#endif
