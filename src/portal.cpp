@@ -99,6 +99,7 @@ void buildState(JsonDocument &d) {
   d["wake"] = cfg.wake;
   d["night"] = cfg.night;
   d["bright"] = cfg.bright;
+  d["lightSensor"] = (bool)HAS_LIGHT_SENSOR;  // without one, Auto is "Normal"
   d["scene"] = cfg.scene;
   d["friends"] = cfg.friends;
   d["talk"] = cfg.talk;

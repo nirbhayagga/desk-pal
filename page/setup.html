@@ -223,6 +223,7 @@ function fill() {
   for (const r of st.rem) addRem(r);
   $("#wake").value = hhmm(st.wake); $("#bed").value = hhmm(st.bed);
   for (const k of ["night", "bright", "scene", "talk", "es", "hi"]) $("#" + k).value = String(st[k]);
+  if (st.lightSensor === false) $("#bright").options[0].text = "Normal";  // a board without a light sensor
   showMix();
   $("#friends").checked = st.friends;
   $("#crave").checked = st.crave;

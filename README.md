@@ -46,7 +46,10 @@ letters in place of personal ones.
 
 ## Getting it onto a board
 
-You need an ESP32-2432S028R and a USB cable.
+You need an ESP32-2432S028R and a USB cable. The 2.8-inch ESP32-32E display (LCDWiki E32R28T, often
+sold with an acrylic case) works too, built with `BOARD_E32` set (`src/defaults.h`): it has no light
+sensor, so its brightness setting has Normal in place of Auto. The web flasher installs the
+ESP32-2432S028R build.
 
 **From the browser:** open [deskpal.nirbhay.dev](https://deskpal.nirbhay.dev) in Chrome or Edge on a
 computer, plug in the board and press Install. Then tap the four targets on the screen (touch

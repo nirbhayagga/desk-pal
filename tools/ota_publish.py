@@ -11,6 +11,14 @@
       without a built-in OTA_URL and OTA_TOKEN (a board using the built-in ones would lose them),
       unless --force. tools/make_web.py --ota stages the site build (env:site) this way too.
 
+  python3 -I -B tools/ota_publish.py release [PROFILE ...] [--deploy]
+      Every board's update in one go: for each profile in the private repo (tools/profile.py; all
+      of them unless some are named) it links the profile, runs `pio run -e app` and stages the
+      build to the channel that profile's secrets.h names (OTA_CHANNEL), so each board gets a
+      build with its own settings and board type (BOARD_E32). Skips a profile without OTA_URL,
+      OTA_TOKEN or OTA_CHANNEL, and links the profile that was in use back at the end. --deploy
+      then runs `deploy`.
+
   python3 -I -B tools/ota_publish.py deploy [--url URL]
       Runs `npx wrangler deploy` in ota/, which uploads the Worker together with everything in
       ota/builds/ (that folder is the server's whole content: a channel missing from it is gone
@@ -44,18 +52,70 @@ PUB = KEY_DIR / "ota_key.pub.pem"
 OTA = ROOT / "ota"
 BUILDS = OTA / "builds"  # [assets] directory in ota/wrangler.toml
 SECRETS = ROOT / "src" / "secrets.h"
+PRIVATE = Path(os.environ.get("CYD_PRIVATE") or ROOT.parent / "cyd-gift-private").resolve()  # as in tools/profile.py
 
 
 def run(*cmd, **kw):
     return subprocess.run(cmd, check=True, **kw)
 
 
-def secret(name):
-    """A string #define from src/secrets.h, or "" (never printed)."""
-    if not SECRETS.exists():
+def secret(name, path=SECRETS):
+    """A string #define from src/secrets.h (or another secrets.h), or "" (never printed)."""
+    if not path.exists():
         return ""
-    m = re.search(rf'^\s*#define\s+{name}\s+"([^"]*)"', SECRETS.read_text(), re.M)
+    m = re.search(rf'^\s*#define\s+{name}\s+"([^"]*)"', path.read_text(), re.M)
     return m.group(1) if m else ""
+
+
+def linked_profile():
+    """The profile tools/profile.py linked in, from where src/secrets.h points."""
+    if not SECRETS.is_symlink():
+        return None
+    parts = Path(os.readlink(SECRETS)).parts
+    return parts[parts.index("profiles") + 1] if "profiles" in parts[:-1] else None
+
+
+def release(names, deploy_after):
+    folder = PRIVATE / "profiles"
+    every = sorted(p.name for p in folder.iterdir() if (p / "secrets.h").exists()) if folder.is_dir() else []
+    for n in names:
+        if n not in every:
+            sys.exit(f"No profile {n!r} in {folder} (there are: {', '.join(every) or 'none'}).")
+    todo = []
+    for n in names or every:
+        s = folder / n / "secrets.h"
+        missing = [k for k in ("OTA_URL", "OTA_TOKEN", "OTA_CHANNEL") if not secret(k, s)]
+        if missing:
+            print(f"Skipping {n}: no {', '.join(missing)} in its secrets.h.")
+        else:
+            todo.append((n, secret("OTA_CHANNEL", s)))
+    if not todo:
+        sys.exit("Nothing to release.")
+    channels = [c for _, c in todo]
+    if len(set(channels)) != len(channels):
+        sys.exit(f"Two profiles share a channel ({', '.join(channels)}): each board needs its own.")
+    pio = shutil.which("pio") or str(Path.home() / ".platformio" / "penv" / "bin" / "pio")
+    if not Path(pio).exists():
+        sys.exit("No pio (PlatformIO) on this computer.")
+    profile = [sys.executable, "-I", "-B", str(ROOT / "tools" / "profile.py")]
+    before = linked_profile()
+    try:
+        for n, channel in todo:
+            print(f"== {n} (channel {channel})")
+            run(*profile, "use", n, cwd=ROOT, stdout=subprocess.DEVNULL)
+            if linked_profile() != n:
+                sys.exit(f"tools/profile.py couldn't link {n}: run it by hand to see why.")
+            built = subprocess.run([pio, "run", "-e", "app"], cwd=ROOT, capture_output=True, text=True)
+            if built.returncode:
+                print("\n".join((built.stdout + built.stderr).splitlines()[-30:]))
+                sys.exit(f"The build for {n} failed.")
+            stage(channel, "app", None, False)
+    finally:
+        if before and linked_profile() != before:
+            subprocess.run([*profile, "use", before], cwd=ROOT, stdout=subprocess.DEVNULL)
+            print(f"Linked {before} back in.")
+    if deploy_after:
+        deploy(None)
 
 
 def keygen():
@@ -200,6 +260,9 @@ def main():
     st.add_argument("--out")
     st.add_argument("--deploy", action="store_true")
     st.add_argument("--force", action="store_true")
+    rl = sub.add_parser("release")
+    rl.add_argument("profiles", nargs="*")
+    rl.add_argument("--deploy", action="store_true")
     dp = sub.add_parser("deploy")
     dp.add_argument("--url")
     ck = sub.add_parser("check")
@@ -213,6 +276,8 @@ def main():
             if a.out:
                 sys.exit("--deploy publishes ota/builds/, so it can't go with --out.")
             deploy(None)
+    elif a.cmd == "release":
+        release(a.profiles, a.deploy)
     elif a.cmd == "deploy":
         deploy(a.url)
     else:

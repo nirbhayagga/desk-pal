@@ -409,7 +409,7 @@ void drawSet1(int y0) {
   stepper(y0, 0, "Bedtime", bed);
   stepper(y0, 1, "Wake up", wake);
   stepper(y0, 2, "Night", NIGHT_NAMES[cfg.night]);
-  stepper(y0, 3, "Bright", BRIGHT_NAMES[cfg.bright]);
+  stepper(y0, 3, "Bright", !HAS_LIGHT_SENSOR && cfg.bright == BR_AUTO ? "Normal" : BRIGHT_NAMES[cfg.bright]);
   bottom3(y0, PHONE_LABEL, "More", "Done");
 }
 

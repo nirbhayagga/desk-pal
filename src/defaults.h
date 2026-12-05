@@ -15,6 +15,16 @@
 #include "site_ota.h"
 #endif
 
+// The board. 0: the original Cheap Yellow Display (ESP32-2432S028R). 1: the 2.8-inch ESP32-32E
+// display (LCDWiki E32R28T): the same screen and touch pins, but its red LED is on GPIO 22 instead
+// of 4, it has no light sensor (GPIO 34 reads its battery), and GPIO 4 switches its speaker
+// amplifier. Set it in the profile of the board it's on (secrets.h), so that profile's builds and
+// updates are made for it, or with -D BOARD_E32=1 in platformio.ini.
+#ifndef BOARD_E32
+#define BOARD_E32 0
+#endif
+#define HAS_LIGHT_SENSOR (!BOARD_E32)
+
 #ifndef DEVICE_NAME
 #define DEVICE_NAME "Desk-Pal"  // the name of its setup hotspot
 #endif

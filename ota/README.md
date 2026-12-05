@@ -54,6 +54,15 @@ python3 -I -B tools/ota_publish.py deploy                # upload, then check no
 python3 -I -B tools/ota_publish.py stage gift --deploy   # ...or both in one go
 ```
 
+With more than one board, each with its own profile and channel (`tools/profile.py`), `release`
+builds and stages them all, each from its own profile (settings, channel, `BOARD_E32`), then links
+the profile you were using back in:
+
+```sh
+python3 -I -B tools/ota_publish.py release --deploy       # every profile with update settings
+python3 -I -B tools/ota_publish.py release gift           # only some, staged but not uploaded
+```
+
 A deploy switches every file over at once, so a board never sees a manifest without its files.
 `ota/builds/` is the server's whole content (it's gitignored, so builds never reach the repo): a
 channel missing from it on your computer is gone from the server after the next deploy, and those

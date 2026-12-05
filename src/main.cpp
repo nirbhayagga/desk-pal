@@ -39,7 +39,10 @@
 
 
 static const int TOUCH_CS = 33, TOUCH_IRQ = 36, TOUCH_CLK = 25, TOUCH_MISO = 39, TOUCH_MOSI = 32;
-static const int LED_R = 4, LED_G = 16, LED_B = 17, BOOT_BTN = 0, BACKLIGHT = 21, LIGHT_PIN = 34;
+static const int LED_R = BOARD_E32 ? 22 : 4, LED_G = 16, LED_B = 17, BOOT_BTN = 0, BACKLIGHT = 21, LIGHT_PIN = 34;
+#if BOARD_E32
+static const int AMP_EN = 4;  // the ESP32-32E's speaker amplifier, on while low: kept off
+#endif
 
 // Raw touch readings at the screen edges. These defaults are rough; the touch setup
 // screen measures the real ones and saves them.
@@ -503,6 +506,7 @@ static PropId weatherIcon(int code, bool day) {
 // ---- Light sensor (GPIO 34): low readings mean a bright room ----
 
 static void readLight(uint32_t now) {
+  if (!HAS_LIGHT_SENSOR) return;
   static uint32_t next = 0;
   if ((int32_t)(now - next) < 0) return;
   next = now + 250;
@@ -515,7 +519,9 @@ static uint8_t dayLevel() {
     case BR_LOW: return 60;
     case BR_MED: return 140;
     case BR_HIGH: return 255;
-    default: return (uint8_t)(255 - sqrtf(constrain(lightF, 0.0f, 800.0f) / 800.0f) * 215);
+    default:  // Auto: follows the light sensor; without one ("Normal"), between Medium and High
+      if (!HAS_LIGHT_SENSOR) return 200;
+      return (uint8_t)(255 - sqrtf(constrain(lightF, 0.0f, 800.0f) / 800.0f) * 215);
   }
 }
 
@@ -1337,7 +1343,8 @@ static void runCommand(char *cmd, uint32_t now) {
     dates = {"2024-06-01", "", "", "", ""};
     lastMin = -1;
   } else if (!strcmp(cmd, "light")) {
-    Serial.printf("light sensor %d (smoothed %.0f), backlight %d\n", lightRaw, lightF, dayLevel());
+    if (HAS_LIGHT_SENSOR) Serial.printf("light sensor %d (smoothed %.0f), backlight %d\n", lightRaw, lightF, dayLevel());
+    else Serial.printf("no light sensor on this board, backlight %d\n", dayLevel());
   } else if (!strcmp(cmd, "net")) {
     Serial.printf("%s, ip %s, %d saved, portal %d, phones %d\n", net::status(), WiFi.localIP().toString().c_str(),
                   net::count(), portal::on(), portal::phones());
@@ -1412,6 +1419,10 @@ void setup() {
   pinMode(LED_G, OUTPUT);
   pinMode(LED_B, OUTPUT);
   ledOff();
+#if BOARD_E32
+  pinMode(AMP_EN, OUTPUT);
+  digitalWrite(AMP_EN, HIGH);
+#endif
   pinMode(BOOT_BTN, INPUT_PULLUP);
 
   tft.init();

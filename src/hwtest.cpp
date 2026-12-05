@@ -10,7 +10,10 @@
 #include <XPT2046_Touchscreen.h>
 
 static const int TOUCH_CS = 33, TOUCH_IRQ = 36, TOUCH_CLK = 25, TOUCH_MISO = 39, TOUCH_MOSI = 32;
-static const int LED_R = 4, LED_G = 16, LED_B = 17, LDR = 34;
+#ifndef BOARD_E32  // the ESP32-32E display: PLATFORMIO_BUILD_FLAGS=-DBOARD_E32=1 pio run -e hwtest -t upload
+#define BOARD_E32 0
+#endif
+static const int LED_R = BOARD_E32 ? 22 : 4, LED_G = 16, LED_B = 17, LDR = 34;  // on the ESP32-32E, 34 is the battery
 
 TFT_eSPI tft;
 SPIClass touchSpi(VSPI);
@@ -44,6 +47,10 @@ void setup() {
   pinMode(LED_G, OUTPUT);
   pinMode(LED_B, OUTPUT);
   led(false, false, false);
+  if (BOARD_E32) {  // GPIO 4 is its speaker amplifier, on while low
+    pinMode(4, OUTPUT);
+    digitalWrite(4, HIGH);
+  }
 
   tft.init();
   tft.setRotation(1);  // landscape, USB port on the right
@@ -83,7 +90,7 @@ void loop() {
   if (now - lastInfo > 1000) {
     lastInfo = now;
     char buf[48];
-    snprintf(buf, sizeof buf, "light %4d   up %lus   ", analogRead(LDR), (unsigned long)(now / 1000));
+    snprintf(buf, sizeof buf, "%s %4d   up %lus   ", BOARD_E32 ? "battery" : "light", analogRead(LDR), (unsigned long)(now / 1000));
     tft.setTextColor(TFT_WHITE, TFT_NAVY);
     tft.drawString(buf, 6, 204, 2);
     Serial.println(buf);
