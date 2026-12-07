@@ -4,8 +4,8 @@ The files this repo never commits (src/secrets.h, src/mine/, tools/mine/, letter
 live in a private repo, by default ../cyd-gift-private next to this one (or $CYD_PRIVATE):
 
     profiles/<name>/secrets.h    one per board: her name, dates, pets, update channel...
+    profiles/<name>/letters.txt  the letters for that board, if you write any
     src/mine/  tools/mine/       your own art and pals, shared by every profile
-    letters/letters.txt          your letters, if you write any
 
 Here they're symbolic links into it, so backing them up is committing and pushing that repo.
 
@@ -22,7 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PRIVATE = Path(os.environ.get("CYD_PRIVATE") or ROOT.parent / "cyd-gift-private").resolve()
-SHARED = ["src/mine", "tools/mine", "letters/letters.txt"]  # the same path in both repos
+SHARED = ["src/mine", "tools/mine"]  # the same path in both repos
+LETTERS = "letters/letters.txt"  # from the profile: letters are for one person
 
 
 def same(a: Path, b: Path):
@@ -62,7 +63,7 @@ def show():
         print("Profile: none linked" + (" (src/secrets.h is a plain file)" if s.exists() else ""))
     if (PRIVATE / "profiles").is_dir():
         print("Profiles: " + ", ".join(sorted(p.name for p in (PRIVATE / "profiles").iterdir() if (p / "secrets.h").exists())))
-    for rel in SHARED:
+    for rel in SHARED + [LETTERS]:
         p = ROOT / rel
         state = "linked" if p.is_symlink() and p.exists() else "broken link" if p.is_symlink() else "plain" if p.exists() else "none"
         print(f"  {rel}: {state}")
@@ -73,12 +74,11 @@ def use(name):
     if not prof.exists():
         sys.exit(f"No profile {name!r}: {prof} is missing.")
     ok = link(ROOT / "src" / "secrets.h", prof)
-    for rel in SHARED:
-        there = PRIVATE / rel
+    for rel, there in [(r, PRIVATE / r) for r in SHARED] + [(LETTERS, prof.parent / "letters.txt")]:
         if there.exists():
             ok = link(ROOT / rel, there) and ok
         elif (ROOT / rel).is_symlink():
-            (ROOT / rel).unlink()  # the private repo dropped it
+            (ROOT / rel).unlink()  # this profile has none, or the private repo dropped it
     show()
     if not ok:
         sys.exit(1)

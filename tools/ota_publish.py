@@ -19,6 +19,11 @@
       OTA_TOKEN or OTA_CHANNEL, and links the profile that was in use back at the end. --deploy
       then runs `deploy`.
 
+  python3 -I -B tools/ota_publish.py tokens
+      Sets the server's TOKENS secret from the profiles (each one's OTA_TOKEN and OTA_CHANNEL), through
+      `npx wrangler secret put`, without showing them. It replaces the whole secret: a token that isn't
+      in a profile stops working.
+
   python3 -I -B tools/ota_publish.py deploy [--url URL]
       Runs `npx wrangler deploy` in ota/, which uploads the Worker together with everything in
       ota/builds/ (that folder is the server's whole content: a channel missing from it is gone
@@ -116,6 +121,22 @@ def release(names, deploy_after):
             print(f"Linked {before} back in.")
     if deploy_after:
         deploy(None)
+
+
+def tokens():
+    out = {}
+    for s in sorted((PRIVATE / "profiles").glob("*/secrets.h")):
+        token, channel = secret("OTA_TOKEN", s), secret("OTA_CHANNEL", s)
+        if token and channel:
+            if token in out:
+                sys.exit("Two profiles have the same OTA_TOKEN: each board needs its own.")
+            out[token] = channel
+    if not out:
+        sys.exit("No profile has an OTA_TOKEN and an OTA_CHANNEL.")
+    print(f"Setting TOKENS for: {', '.join(sorted(out.values()))}")
+    r = subprocess.run(["npx", "wrangler", "secret", "put", "TOKENS"], cwd=OTA, input=json.dumps(out), text=True)
+    if r.returncode:
+        sys.exit("wrangler secret put failed.")
 
 
 def keygen():
@@ -254,6 +275,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("keygen")
+    sub.add_parser("tokens")
     st = sub.add_parser("stage")
     st.add_argument("channel")
     st.add_argument("--env", default="app", choices=["app", "site"])
@@ -270,6 +292,8 @@ def main():
     a = ap.parse_args()
     if a.cmd == "keygen":
         keygen()
+    elif a.cmd == "tokens":
+        tokens()
     elif a.cmd == "stage":
         stage(a.channel, a.env, a.out, a.force)
         if a.deploy:

@@ -31,7 +31,8 @@ You need a Cloudflare account and Node.js. Run these from this folder (`ota/`) u
 2. Make a token for each board, and keep them in your password manager:
    `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`
 3. `npx wrangler secret put TOKENS`, and enter the tokens and their channels as JSON, for
-   example `{"<her token>": "gift", "<your token>": "main"}`. If wrangler offers to create the
+   example `{"<her token>": "gift", "<your token>": "main"}`. (With profiles, put each token in its
+   profile's `secrets.h` and run `python3 -I -B tools/ota_publish.py tokens` from the repo root instead.) If wrangler offers to create the
    Worker first, say yes.
 4. From the repo root: `python3 -I -B tools/ota_publish.py deploy`. It deploys the Worker, prints
    its address (`https://cyd-ota.<you>.workers.dev`, or set a custom domain in `wrangler.toml`),
