@@ -1,6 +1,6 @@
 # The pets' own letters, in every build: the holidays, her birthday and the anniversary,
 # December 2026 to December 2031. Format: tools/make_letters.py. A letter in letters.txt on
-# the same day replaces the one here. "birthday 2027" and "anniversary 2027" are skipped when
+# the same day comes first, and the one here after it. "birthday 2027" and "anniversary 2027" are skipped when
 # BIRTHDAY or TOGETHER_SINCE is empty in secrets.h. New letters can come with any update.
 # {soda} and {Soda} become SODA and SODA_CAP from secrets.h (her favorite drink), or "soda". {pets} lists the
 # pets' names (her own pets in her build).

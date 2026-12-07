@@ -17,6 +17,7 @@ bool arrived(int i, const tm &t, int wakeMinute);
 int inbox(const tm &t, int wakeMinute, int *out, int max);  // arrived ones, newest first
 int waiting(const tm &t, int wakeMinute);                   // the newest unopened one, or -1
 bool opened(int i);
+bool firstDayDone();  // every first-day letter is opened (the tour waits for that)
 void markOpened(int i);
 void resetOpened();  // every letter unread again (serial "reset letters", before wrapping the gift)
 

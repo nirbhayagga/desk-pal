@@ -7,7 +7,7 @@
 
 namespace {
 
-// Opened letters, by a hash of their date and title, so editing or adding letters later
+// Opened letters, by a hash of their date and title (and which of them, if two have the same), so editing or adding letters later
 // (an update) doesn't mix up which ones she has read.
 constexpr int MAX_OPENED = 120;
 uint16_t openedIds[MAX_OPENED];
@@ -17,6 +17,8 @@ uint16_t idOf(int i) {
   uint32_t h = 2166136261u;
   for (const char *s : {LETTERS[i].date, LETTERS[i].title})
     for (; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
+  for (int j = i - 1; j >= 0 && !strcmp(LETTERS[j].date, LETTERS[i].date); j--)
+    if (!strcmp(LETTERS[j].title, LETTERS[i].title)) h = (h ^ 1) * 16777619u;
   return (uint16_t)(h ^ (h >> 16));
 }
 
@@ -79,6 +81,12 @@ bool letters::opened(int i) {
   for (int k = 0; k < nOpened; k++)
     if (openedIds[k] == id) return true;
   return false;
+}
+
+bool letters::firstDayDone() {
+  for (int i = 0; i < LETTER_COUNT; i++)
+    if (!strcmp(LETTERS[i].date, FIRST_DAY) && !opened(i)) return false;
+  return true;
 }
 
 void letters::markOpened(int i) {

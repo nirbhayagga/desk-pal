@@ -1,8 +1,8 @@
 # A sample. Copy it to letters/letters.txt (private, in .gitignore) and write your own:
 #   python3 -I -B tools/make_letters.py --plan 5
 # prints an outline of the next five years of birthdays, anniversaries and holidays.
-# Your letters go in on top of letters/occasions.txt (the pets' letters, in every build),
-# and one of yours on the same day replaces the pets' letter for that day.
+# Your letters go in along with letters/occasions.txt (the pets' letters, in every build);
+# on a day that has both, yours comes first and the pets' after it.
 
 === 2027-02-14 08:00 | Happy Valentine's Day!
 The letter itself. Lines wrap on the screen by themselves,

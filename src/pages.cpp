@@ -1090,7 +1090,7 @@ void tap(int x, int y, uint32_t now) {
         appSendHeart();
         if (letterFromInbox) pageOpen(PG_INBOX, now);
         else pageClose();
-      } else if (letterNo >= 0 && !strcmp(letters::date(letterNo), letters::FIRST_DAY) && !tourDone()) {
+      } else if (letterNo >= 0 && !strcmp(letters::date(letterNo), letters::FIRST_DAY) && letters::firstDayDone() && !tourDone()) {
         pageStartTour(now);  // after the welcome letter, the first time: the quick tour
         petAct(ACT_WAVE, now);
       } else if (letterFromInbox) {

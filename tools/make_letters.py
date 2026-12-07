@@ -8,8 +8,8 @@
 The build runs the first form on its own (tools/pio_letters.py), so after editing letters.txt
 just build and upload. Every build gets letters/occasions.txt (the pets' own letters for the
 holidays, her birthday and the anniversary, five years of them). letters/letters.txt is yours
-and private (in .gitignore): its letters go in on top, and one of yours on the same day as a
-pets' letter replaces it. letters/example.txt is a sample to copy.
+and private (in .gitignore): its letters go in as well, and on a day that has both, yours comes
+first and the pets' after it. letters/example.txt is a sample to copy.
 
 letters.txt looks like this:
 
@@ -168,8 +168,8 @@ def parse(path):
 
 def build():
     mine = parse(MINE) if MINE.exists() and not PUBLIC else []
-    taken = {L["date"] for L in mine}
-    pets = [L for L in parse(OCCASIONS) if L["date"] not in taken]
+    pets = parse(OCCASIONS)
+    # On the same day the later one in the list is brought over first: yours, then the pets'.
     letters = sorted(pets + mine, key=lambda L: (L["date"], L["minute"]))
     rows = []
     for L in letters:
@@ -206,7 +206,7 @@ def plan(years):
         days.append((f"{y}-12-25", "Merry Christmas!"))
     print("# Write each letter under its heading; empty ones are skipped. Add a time after the date")
     print("# (=== 2027-02-14 08:00 | ...) to pick when it arrives; without one it comes when she's up.")
-    print("# One of these on the same day as a letter in occasions.txt replaces the pets' letter.\n")
+    print("# On a day that has a letter in occasions.txt too, yours comes first and the pets' after it.\n")
     for d, title in sorted(days):
         if d >= today.isoformat():
             print(f"=== {d} | {title}\n")
