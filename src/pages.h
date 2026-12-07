@@ -12,6 +12,7 @@ extern Page page;
 
 void pageOpen(Page p, uint32_t now);
 void pageClose();
+void pageRedraw();  // the whole screen again, whatever page is open
 void pageOpenLetter(int letter, uint32_t now, bool fromInbox);
 void pageOpenMessage(int msg, uint32_t now, bool fromInbox);  // messages.h; it reads like a letter
 void pageOpenCard(uint32_t now);

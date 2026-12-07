@@ -36,6 +36,7 @@ struct SkyInfo {
 
 void sceneBegin();                 // allocates the band's background; call before Wi-Fi
 void sceneSet(const SkyInfo &s);   // recolors everything and redraws the band's background
+bool sceneRimColor(Rim r, int k, uint8_t rgb[3]);  // a holiday's three colors; false: it has none (RIM_RAINBOW)
 void sceneSetCity(int idx);        // the skyline: -1 Las Vegas (built in), else a city in the asset pack
 int sceneCity();
 bool sceneDay();                   // the sun is up

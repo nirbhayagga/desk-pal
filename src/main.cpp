@@ -50,6 +50,7 @@ struct TouchCal {
   int xMin = 200, xMax = 3700, yMin = 240, yMax = 3800;
 } cal;
 static bool calSaved = false;
+static bool flipped = false;  // the picture is upside down now (cfg.flip); the calibration is for right way up
 static const int TOUCH_MIN_Z = 400;  // lighter presses than this are noise
 
 // Screen layout (landscape, 320x240). Rows above BAND_Y are redrawn only when something
@@ -106,6 +107,44 @@ static void ledOff() {  // the LED is active low
   digitalWrite(LED_G, HIGH);
   digitalWrite(LED_B, HIGH);
 }
+
+#ifndef DESKTOP
+// The light on the back, as a soft glow on the wall behind the board: it breathes slowly, and a
+// holiday's colors fade from one to the next.
+static void glowBegin() {
+  const int pins[] = {LED_R, LED_G, LED_B};
+  for (int i = 0; i < 3; i++) {  // channels of their own: the backlight's timer runs at 8 bits
+    ledcAttachChannel(pins[i], 5000, 12, 2 + i);
+    ledcWrite(pins[i], 4095);  // active low: off
+  }
+}
+
+static void glow(bool on, uint32_t now) {
+  static uint32_t last = 0;
+  static bool lit = false;
+  if (now - last < 30 || (!on && !lit)) return;
+  last = now;
+  lit = on;
+  float c[3] = {0, 0, 0};  // as on the screen, 0-255
+  uint8_t a[3], b[3];
+  const int fade = 10000, k = now / fade % 3;
+  if (cfg.glowHol && sceneRimColor(theme.rim, k, a) && sceneRimColor(theme.rim, k + 1, b)) {
+    const float f = now % fade / (float)fade;
+    for (int i = 0; i < 3; i++) c[i] = a[i] + (b[i] - a[i]) * f;
+  } else if (cfg.glow == GL_RAINBOW) {
+    const float h = now % 60000 / 10000.0f;  // a turn a minute
+    for (int i = 0; i < 3; i++) c[i] = 255 * constrain(fabsf(fmodf(h + (i ? 6 - 2 * i : 0), 6) - 3) - 1, 0.0f, 1.0f);
+  } else {
+    static const uint8_t PINK[] = {255, 110, 160}, WARM[] = {255, 170, 80}, BLUE[] = {70, 130, 255}, PURPLE[] = {170, 80, 255};
+    const uint8_t *s = cfg.glow == GL_WARM ? WARM : cfg.glow == GL_BLUE ? BLUE : cfg.glow == GL_PURPLE ? PURPLE : PINK;
+    for (int i = 0; i < 3; i++) c[i] = s[i];
+  }
+  const float breath = on ? 0.7f - 0.3f * cosf(now % 8000 * (2 * PI / 8000)) : 0;
+  static const float BALANCE[] = {1, 0.5f, 0.7f};  // the green and blue ones look brighter than the red
+  const int pins[] = {LED_R, LED_G, LED_B};
+  for (int i = 0; i < 3; i++) ledcWrite(pins[i], 4095 - (int)(4095 * breath * BALANCE[i] * powf(c[i] / 255, 2.2f)));
+}
+#endif
 
 static void setBacklight(uint8_t level) {
   static int current = -1;
@@ -226,8 +265,12 @@ static bool readTouch(int &x, int &y) {
     fx = fy = -1;
     return false;
   }
-  const float nx = constrain(map(rx, cal.xMin, cal.xMax, 0, tft.width()), 0, tft.width() - 1);
-  const float ny = constrain(map(ry, cal.yMin, cal.yMax, 0, tft.height()), 0, tft.height() - 1);
+  float nx = constrain(map(rx, cal.xMin, cal.xMax, 0, tft.width()), 0, tft.width() - 1);
+  float ny = constrain(map(ry, cal.yMin, cal.yMax, 0, tft.height()), 0, tft.height() - 1);
+  if (flipped) {
+    nx = tft.width() - 1 - nx;
+    ny = tft.height() - 1 - ny;
+  }
   if (fx < 0) {
     fx = nx;
     fy = ny;
@@ -314,8 +357,9 @@ static bool touchSetupLoop(uint32_t now) {
       tsu.sx += x;
       tsu.sy += y;
       if (++tsu.n == 20) {
-        tsu.rx[tsu.step] = tsu.sx / 20;
-        tsu.ry[tsu.step] = tsu.sy / 20;
+        const int corner = flipped ? (tsu.step + 2) % 4 : tsu.step;  // upside down, it's the opposite corner
+        tsu.rx[corner] = tsu.sx / 20;
+        tsu.ry[corner] = tsu.sy / 20;
         tft.fillCircle(tsu.step == 0 || tsu.step == 3 ? TSU_M : W - TSU_M, tsu.step < 2 ? TSU_M : H - TSU_M, 6, C_GRASS);
         tsu.phase = 4;
         tsu.at = 0;
@@ -367,6 +411,19 @@ static bool touchSetupLoop(uint32_t now) {
   }
   return true;
 }
+
+#ifndef DESKTOP  // a window is never upside down
+// Turns the picture (and, in readTouch, the touches) to match the setting.
+static void applyFlip() {
+  flipped = cfg.flip;
+  tft.setRotation(flipped ? 3 : 1);
+  tft.fillScreen(C_BG);
+  bandFull = true;
+  lastMin = -1;
+  pageRedraw();
+  if (tsu.step >= 0) touchSetupStart();  // its targets moved: from the first one again
+}
+#endif
 
 // ---- Updates ----
 
@@ -794,13 +851,13 @@ static void minuteTick(const tm &t, uint32_t now) {
   {  // what the plane's banner says today (CP437: 3 is a heart)
     static char lines[4][44];
     int n = 0;
-    const char *nm = cfg.owner;
+    const char *nm = dates.herName;
     if (theme.special == SP_BIRTHDAY) snprintf(lines[n++], 44, nm[0] ? "Happy birthday, %s! \x03" : "Happy birthday! \x03", nm);
     if (theme.special == SP_ANNIVERSARY) snprintf(lines[n++], 44, "Happy anniversary! \x03");
     if (t.tm_mon == 1 && t.tm_mday == 14) snprintf(lines[n++], 44, "Happy Valentine's Day! \x03");
-    if (nm[0]) {
-      snprintf(lines[n++], 44, "Hi %s! \x03", nm);
-      snprintf(lines[n++], 44, "Have a great day, %s!", nm);
+    if (herNameAt(0)[0]) {  // a new one each day, not while the plane is in the air
+      snprintf(lines[n++], 44, "Hi %s! \x03", herNameAt(t.tm_yday));
+      snprintf(lines[n++], 44, "Have a great day, %s!", herNameAt(t.tm_yday + 1));
     } else {
       snprintf(lines[n++], 44, "Hello down there! \x03");
       snprintf(lines[n++], 44, "Have a great day!");
@@ -1135,6 +1192,8 @@ static void drawClockOnly(const tm &t) {
 //   reset settings             Settings and pets (names, outfits, who lives here) back to this build's defaults; the card unthanked, no jackpots
 //   reset letters              every letter unread again (testing opens them)
 //   sphere 3  / sphere -1      hold one Sphere picture (theme.h SphereImg) / take turns again
+//   flip                       the picture upside down, or back (not saved until the settings are)
+//   glow 0..5                  the light on the back (settings.h GlowMode; not saved until the settings are)
 //   light, net, perf           light sensor, Wi-Fi state, frame time and free memory
 //   pets / next                who lives here and who visits / switch to the next one that lives here
 //   pack / pack verify / bandcheck   the asset pack / decode every frame / compare the screen with the band
@@ -1273,6 +1332,11 @@ static void runCommand(char *cmd, uint32_t now) {
     for (int s = 0; s < skinCount(); s++)
       if (petVisits(s)) Serial.printf(" %s", petName(s));
     Serial.println();
+  } else if (sscanf(cmd, "glow %d", &a) == 1) {
+    cfg.glow = constrain(a, 0, GL_COUNT - 1);
+  } else if (!strcmp(cmd, "flip")) {
+    cfg.flip = !cfg.flip;
+    Serial.printf("flip: %s\n", cfg.flip ? "upside down" : "right way up");
   } else if (!strcmp(cmd, "visit")) {
     friendsVisit(now);
   } else if (!strcmp(cmd, "gang")) {
@@ -1340,7 +1404,7 @@ static void runCommand(char *cmd, uint32_t now) {
     remOn = false;
     lastMin = -1;
   } else if (!strcmp(cmd, "demo")) {
-    dates = {"2024-06-01", "", "", "", ""};
+    dates = {"2024-06-01", "", "", "", "", ""};
     lastMin = -1;
   } else if (!strcmp(cmd, "light")) {
     if (HAS_LIGHT_SENSOR) Serial.printf("light sensor %d (smoothed %.0f), backlight %d\n", lightRaw, lightF, dayLevel());
@@ -1419,6 +1483,9 @@ void setup() {
   pinMode(LED_G, OUTPUT);
   pinMode(LED_B, OUTPUT);
   ledOff();
+#ifndef DESKTOP
+  glowBegin();
+#endif
 #if BOARD_E32
   pinMode(AMP_EN, OUTPUT);
   digitalWrite(AMP_EN, HIGH);
@@ -1436,6 +1503,9 @@ void setup() {
   ts.setRotation(1);
   loadCal();
   settingsLoad();
+#ifndef DESKTOP
+  if (cfg.flip) applyFlip();
+#endif
   reminders::begin();
   messages::begin();
   ota::begin();
@@ -1473,6 +1543,9 @@ void loop() {
   handleSerial(now);
   net::loop(now);
   portal::loop(now);
+#ifndef DESKTOP
+  if (cfg.flip != flipped) applyFlip();
+#endif
   if (touchSetupLoop(now)) return;  // nothing else draws or takes a tap until it's done
   if (net::justConnected()) {
     settingsApplyTime();
@@ -1664,6 +1737,9 @@ void loop() {
   if (screenOff) level = 0;
   else if (idleNight) level = cfg.night == NM_OFF ? 0 : cfg.night == NM_CLOCK ? 14 : min<uint8_t>(level, NIGHT_BRIGHTNESS);
   setBacklight(level);
+#ifndef DESKTOP
+  glow(cfg.glow != GL_OFF && !screenOff && !night, now);
+#endif
   dark = level == 0 || clockOnly;
   if (topDirty && !bootHint && !clockOnly) redrawTop();
 

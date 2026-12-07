@@ -13,6 +13,11 @@ void talkSet(const TalkCtx &c);
 void talkDebugMix();
 const char *talkServe(int item, bool wanted);  // "Mmm, sushi!", or happier when it was craving it  // serial "langs": the language of 1000 lines, by count
 
+// Her name and her nicknames (settings.h), one at a time; the text lives until the next call, and
+// is "" when she has no name set.
+const char *herNameAt(int k);       // the k-th, going around
+const char *herNameFor(int skin);   // what this pal calls her: its own name for her, or the next one in turn
+
 enum TalkEvent : uint8_t {
   TK_RANDOM,   // something for the time of day, the weather or the holiday
   TK_MORNING, TK_BEDSOON, TK_NIGHT, TK_PETTED, TK_FED, TK_SODA, TK_LETTER, TK_WIN, TK_JACKPOT, TK_FOUNTAIN,

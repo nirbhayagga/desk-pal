@@ -37,6 +37,10 @@ letters in place of personal ones.
   through [ntfy](https://ntfy.sh) come in the same way, with a button to send a heart back.
 - **A slot machine**, auto-brightness from the board's light sensor, and a double tap on the
   clock to turn the screen off.
+- **Nicknames:** the pals use her name now and then, taking turns with her nicknames, or each pal
+  sticks to its own.
+- **A glow on the wall** from the light on the back, in a color you pick, and in a holiday's colors
+  on that holiday. The picture can also be turned upside down, for a board that stands the other way up.
 - **Setup from a phone:** the board makes its own Wi-Fi network and shows a QR code; the page
   it opens sets up Wi-Fi, the city, names and dates.
 - **Signed updates over Wi-Fi** with automatic rollback ([ota/](ota/README.md)).

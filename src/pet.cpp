@@ -34,6 +34,7 @@ constexpr int MAX_SKINS = 64, BED_LIFT = 8;  // 64: the home and visit sets are 
 uint64_t homeSet = 1, visitSet = 0;
 Outfit outfits[MAX_SKINS];
 char names[MAX_SKINS][PET_NAME_MAX + 1];
+char callsHer[MAX_SKINS][sizeof cfg.owner];
 bool pressed = false, pressOnPet = false;
 uint32_t pressStart = 0;
 Act queue[4];
@@ -277,6 +278,8 @@ void petBegin(int y, int w) {
     if (outfits[i].hat >= HP_COUNT) outfits[i].hat = HP_AUTO;
     petKey(key, 'n', i);
     if (p.isKey(key)) snprintf(names[i], sizeof names[i], "%s", p.getString(key).c_str());
+    petKey(key, 'h', i);
+    if (p.isKey(key)) snprintf(callsHer[i], sizeof callsHer[i], "%s", p.getString(key).c_str());
   }
   p.end();
   if (skin < 0 || !(homeSet >> skin & 1)) skin = __builtin_ctzll(homeSet);  // the first pet that lives here
@@ -396,7 +399,7 @@ void petReset(uint32_t now) {
   p.end();
   for (int i = 0; i < MAX_SKINS; i++) {
     outfits[i] = Outfit();
-    names[i][0] = 0;
+    names[i][0] = callsHer[i][0] = 0;
   }
   homeSet = setFrom(PETS_HOME);
   visitSet = setFrom(PETS_VISIT);
@@ -529,6 +532,21 @@ void petSetName(int s, const char *name, uint32_t now) {
   p.end();
   if (s == skin) nameUntil = now + 3000;
 }
+
+const char *petCallsHer(int s) { return s >= 0 && s < MAX_SKINS ? callsHer[s] : ""; }
+
+void petSetCallsHer(int s, const char *name) {
+  if (s < 0 || s >= MAX_SKINS || !strcmp(name, callsHer[s])) return;
+  snprintf(callsHer[s], sizeof callsHer[s], "%s", name);
+  Preferences p;
+  p.begin("pet", false);
+  char key[10];
+  petKey(key, 'h', s);
+  if (callsHer[s][0]) p.putString(key, callsHer[s]);
+  else p.remove(key);
+  p.end();
+}
+
 bool petEating() { return act == ACT_EAT; }
 bool petDrinking() { return act == ACT_DRINK && (served < 0 || served == foodSoda()); }
 

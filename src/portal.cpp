@@ -81,6 +81,7 @@ void buildState(JsonDocument &d) {
 #endif
   d["soda"] = SODA_CAP;
   d["name"] = utf8(cfg.owner);
+  d["nicks"] = utf8(cfg.nicks);
   d["since"] = cfg.since;
   d["bday"] = cfg.birthday;
   d["cd"] = cfg.countdown;
@@ -106,6 +107,9 @@ void buildState(JsonDocument &d) {
   d["es"] = cfg.es;
   d["hi"] = cfg.hi;
   d["crave"] = cfg.cravings;
+  d["flip"] = cfg.flip;
+  d["glow"] = cfg.glow;
+  d["glowHol"] = cfg.glowHol;
   d["hol"] = cfg.holidays;
   d["ntfyOn"] = cfg.ntfyOn;
   d["ntfySrv"] = cfg.ntfyServer;
@@ -127,6 +131,7 @@ void buildState(JsonDocument &d) {
     p["nick"] = skinNick(i);
     p["group"] = skinGroup(i);
     p["name"] = utf8(petCustomName(i));
+    p["calls"] = utf8(petCallsHer(i));
     p["home"] = petLivesHere(i);
     p["visit"] = petVisits(i);
   }
@@ -191,6 +196,7 @@ const char *applySave(JsonDocument &in) {
     if (in[k].is<const char *>() && !dateOK(in[k].as<const char *>(), !strcmp(k, "bday"))) return "One of the dates looks off.";
   Settings old = cfg;
   takeText(in, "name", cfg.owner, sizeof cfg.owner);
+  takeText(in, "nicks", cfg.nicks, sizeof cfg.nicks);
   takeRaw(in, "since", cfg.since, sizeof cfg.since, DIGITS);
   takeRaw(in, "bday", cfg.birthday, sizeof cfg.birthday, DIGITS);
   takeRaw(in, "cd", cfg.countdown, sizeof cfg.countdown, DIGITS);
@@ -225,6 +231,9 @@ const char *applySave(JsonDocument &in) {
   if (in["scene"].is<int>()) cfg.scene = constrain(in["scene"].as<int>(), 0, SC_COUNT - 1);
   if (in["friends"].is<bool>()) cfg.friends = in["friends"];
   if (in["crave"].is<bool>()) cfg.cravings = in["crave"];
+  if (in["flip"].is<bool>()) cfg.flip = in["flip"];
+  if (in["glow"].is<int>()) cfg.glow = constrain(in["glow"].as<int>(), 0, GL_COUNT - 1);
+  if (in["glowHol"].is<bool>()) cfg.glowHol = in["glowHol"];
   if (in["ntfyOn"].is<bool>()) cfg.ntfyOn = in["ntfyOn"];
   if (in["otaAuto"].is<bool>()) cfg.otaAuto = in["otaAuto"];
   if (in["talk"].is<int>()) cfg.talk = constrain(in["talk"].as<int>(), 0, TALK_COUNT - 1);
@@ -242,7 +251,7 @@ const char *applySave(JsonDocument &in) {
       cfg = old;
       return "Server addresses start with https://";
     }
-  if (in["pets"].is<JsonArray>()) {  // [{name, home, visit}], in the pack's order
+  if (in["pets"].is<JsonArray>()) {  // [{name, calls, home, visit}], in the pack's order
     JsonArray pets = in["pets"];
     uint64_t home = 0, visit = 0;
     for (int i = 0; i < (int)pets.size() && i < skinCount() && i < 64; i++) {
@@ -254,8 +263,12 @@ const char *applySave(JsonDocument &in) {
       return "Pick at least one pal to live here.";
     }
     for (int i = 0; i < (int)pets.size() && i < skinCount(); i++) {
-      if (!pets[i]["name"].is<const char *>()) continue;
       char b[24];
+      if (pets[i]["calls"].is<const char *>()) {
+        toScreen(pets[i]["calls"].as<const char *>(), b, sizeof b);
+        petSetCallsHer(i, b);
+      }
+      if (!pets[i]["name"].is<const char *>()) continue;
       toScreen(pets[i]["name"].as<const char *>(), b, sizeof b);
       if (strcmp(b, petCustomName(i))) petSetName(i, b, millis());
     }

@@ -55,7 +55,7 @@ Theme themeFor(const tm &t);
 // Your dates, from the settings (settingsLoad points these at them). The serial "demo" command
 // swaps in made-up ones (in memory only), so screenshots don't give the real ones away.
 struct Dates {
-  const char *since, *countdown, *countdownName, *birthday, *herName;
+  const char *since, *countdown, *countdownName, *birthday, *herName, *nicknames;
 };
 extern Dates dates;
 

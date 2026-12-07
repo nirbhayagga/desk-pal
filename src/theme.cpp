@@ -5,7 +5,7 @@
 #include <string.h>
 #include "settings.h"
 
-Dates dates = {"", "", "", "", ""};  // pointed at the settings by settingsLoad()
+Dates dates = {"", "", "", "", "", ""};  // pointed at the settings by settingsLoad()
 
 // Howard Hinnant's days_from_civil.
 static long daysFromCivil(int y, unsigned m, unsigned d) {

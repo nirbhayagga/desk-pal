@@ -31,6 +31,9 @@
 #ifndef HER_NAME
 #define HER_NAME ""  // for greetings and the birthday card
 #endif
+#ifndef HER_NICKNAMES
+#define HER_NICKNAMES ""  // "Sunny, Bug": the pals take turns with these and her name
+#endif
 #ifndef TOGETHER_SINCE
 #define TOGETHER_SINCE ""  // YYYY-MM-DD: the days-together count, the anniversary card ("" hides both)
 #endif
@@ -115,6 +118,19 @@
 // Now and then a pet craves a dish or a drink (no harm if she doesn't notice).
 #ifndef CRAVINGS
 #define CRAVINGS 1
+#endif
+// The picture upside down, for a board that stands the other way up (its USB port on the other
+// side); she can switch it on the phone page.
+#ifndef SCREEN_FLIP
+#define SCREEN_FLIP 0
+#endif
+// The light on the back glows softly by day: 0 off, 1 pink, 2 warm, 3 blue, 4 purple, 5 rainbow;
+// with GLOW_HOLIDAYS, in a holiday's colors on that holiday. She can switch both on the phone page.
+#ifndef GLOW
+#define GLOW 0
+#endif
+#ifndef GLOW_HOLIDAYS
+#define GLOW_HOLIDAYS 1
 #endif
 // Messages (ntfy): "" leaves them off. A long random topic acts as a password on a shared server.
 #ifndef NTFY_SERVER

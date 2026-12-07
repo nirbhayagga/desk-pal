@@ -36,6 +36,7 @@ void pointDates() {
   dates.countdown = cfg.countdown;
   dates.countdownName = cfg.countdownName;
   dates.herName = cfg.owner;
+  dates.nicknames = cfg.nicks;
 }
 
 }  // namespace
@@ -53,9 +54,13 @@ void settingsLoad() {
   cfg.es = getNum(p, "es", BUBBLES_SPANISH) & 3;
   cfg.hi = getNum(p, "hi", BUBBLES_HINDI) & 3;
   cfg.cravings = getNum(p, "crave", CRAVINGS);
+  cfg.flip = getNum(p, "flip", SCREEN_FLIP);
+  cfg.glow = getNum(p, "glow", GLOW) % GL_COUNT;
+  cfg.glowHol = getNum(p, "glowHol", GLOW_HOLIDAYS);
   cfg.ntfyOn = getNum(p, "ntfyOn", 1);
   cfg.otaAuto = getNum(p, "otaAuto", 1);
   getStr(p, "owner", cfg.owner, sizeof cfg.owner, HER_NAME);
+  getStr(p, "nicks", cfg.nicks, sizeof cfg.nicks, HER_NICKNAMES);
   getStr(p, "city", cfg.city, sizeof cfg.city, SKYLINE_CITY);
   getStr(p, "since", cfg.since, sizeof cfg.since, TOGETHER_SINCE);
   getStr(p, "bday", cfg.birthday, sizeof cfg.birthday, BIRTHDAY);
@@ -91,9 +96,13 @@ void settingsSave() {
   putNum(p, "es", cfg.es, BUBBLES_SPANISH);
   putNum(p, "hi", cfg.hi, BUBBLES_HINDI);
   putNum(p, "crave", cfg.cravings, CRAVINGS);
+  putNum(p, "flip", cfg.flip, SCREEN_FLIP);
+  putNum(p, "glow", cfg.glow, GLOW);
+  putNum(p, "glowHol", cfg.glowHol, GLOW_HOLIDAYS);
   putNum(p, "ntfyOn", cfg.ntfyOn, 1);
   putNum(p, "otaAuto", cfg.otaAuto, 1);
   putStr(p, "owner", cfg.owner, HER_NAME);
+  putStr(p, "nicks", cfg.nicks, HER_NICKNAMES);
   putStr(p, "city", cfg.city, SKYLINE_CITY);
   putStr(p, "since", cfg.since, TOGETHER_SINCE);
   putStr(p, "bday", cfg.birthday, BIRTHDAY);

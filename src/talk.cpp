@@ -4,6 +4,7 @@
 #include "art.h"
 #include "defaults.h"
 #include "food.h"
+#include "pet.h"
 #include "settings.h"
 
 namespace {
@@ -25,6 +26,11 @@ const char *const ANY[] = {"You're doing great!", "Drink some water!", "Proud of
 const char *const ANY_ES[] = {"\xA8" "C\xA2" "mo est\xA0" "s?", "\xAD" "Te quiero mucho!", "\xAD" "Eres la mejor!", "\xAD" "Toma agua!", "\xAD" "T\xA3" " puedes!", "\xAD" "Qu\x82" " bonito d\xA1" "a!", "\xA8" "Jugamos?", "\xAD" "Un abrazo!", "\xAD" "Te extra\xA4" "\x82" "!", "\xAD" "Sonr\xA1" "e!", "\xAD" "\x90" "chale ganas!"};
 const char *const ANY_HI[] = {"Kya haal hai?", "Tum bahut pyaari ho!", "Hum tumse pyaar karte hain!", "Paani piyo!", "Thoda aaraam karo!", "Muskurao!", "Chalo khelte hain!", "Tum best ho!", "Bahut badhiya!", "Khana khaya?"};
 const Lines L_ANY = LINES(ANY);
+// With what the pal calls her.
+const char *const NAMED[] = {"Hi, %s!", "Love you, %s!", "You've got this, %s!", "It's %s!", "Missed you, %s!"};
+const char *const NAMED_ES[] = {"\xAD" "Hola, %s!", "\xAD" "Te quiero, %s!"};
+const char *const NAMED_HI[] = {"Namaste, %s!", "Kya haal hai, %s?"};
+const Lines L_NAMED = LINES(NAMED);
 const char *const MORNING[] = {"Rise and shine!", "Did you sleep well?", "Breakfast time!", "Coffee first?", "Hello, sunshine!"};
 const char *const MORNING_ES[] = {"\xAD" "Buenos d\xA1" "as!", "\xA8" "Dormiste bien?", "\xAD" "A desayunar!", "\xA8" "Un cafecito?"};
 const char *const MORNING_HI[] = {"Shubh prabhat!", "Neend achhi aayi?", "Chai pi lo!", "Utho, utho!"};
@@ -169,12 +175,58 @@ const char *holidayLine() {
 
 void talkSet(const TalkCtx &c) { ctx = c; }
 
+namespace {
+
+char herBuf[sizeof cfg.owner];
+
+// Puts the k-th of her names in herBuf and returns how many there are. With `find`, stops at that one
+// instead and returns -1.
+int herNames(int k, const char *find = nullptr) {
+  int n = 0;
+  herBuf[0] = 0;
+  for (const char *list : {dates.herName, dates.nicknames})
+    for (const char *s = list; *s;) {
+      while (*s == ' ' || *s == ',') s++;
+      const char *e = s;
+      while (*e && *e != ',') e++;
+      int len = e - s;
+      while (len > 0 && s[len - 1] == ' ') len--;
+      len = min(len, (int)sizeof herBuf - 1);
+      if (len > 0) {
+        if (find ? (int)strlen(find) == len && !strncmp(s, find, len) : n == k) {
+          memcpy(herBuf, s, len);
+          herBuf[len] = 0;
+          if (find) return -1;
+        }
+        n++;
+      }
+      s = e;
+    }
+  return n;
+}
+
+}  // namespace
+
+const char *herNameAt(int k) {
+  const int n = herNames(-1);
+  if (n) herNames(k % n);
+  return herBuf;
+}
+
+const char *herNameFor(int skin) {
+  const char *own = petCallsHer(skin);
+  if (own[0] && herNames(-1, own) < 0) return herBuf;  // not if she has taken that name off the list
+  static uint32_t turn = random(100);
+  return herNameAt(turn++ % 1000000);
+}
+
 const char *talkLine(TalkEvent e) {
   const char *s = nullptr;
-  const char *name = dates.herName;
+  const char *name = "";
+  if (e == TK_MORNING || e == TK_NIGHT || e == TK_RANDOM || e == TK_PETTED) name = random(2) ? herNameFor(petSkin()) : "";
   switch (e) {
     case TK_MORNING:
-      if (name[0] && random(2)) {
+      if (name[0]) {
         const int r = lang();
         snprintf(buf, sizeof buf, r == 1 ? "\xAD" "Buenos d\xA1" "as, %s!" : r == 2 ? "Shubh prabhat, %s!" : "Good morning, %s!", name);
         return buf;
@@ -182,7 +234,7 @@ const char *talkLine(TalkEvent e) {
       s = random(3) ? "Good morning!" : pick(L_MORNING);
       break;
     case TK_NIGHT:
-      if (name[0] && random(2)) {
+      if (name[0]) {
         const int r = lang();
         snprintf(buf, sizeof buf, r == 1 ? "\xAD" "Buenas noches, %s!" : r == 2 ? "Shubh ratri, %s!" : "Good night, %s!", name);
         return buf;
@@ -190,7 +242,13 @@ const char *talkLine(TalkEvent e) {
       s = pick(L_NIGHT);
       break;
     case TK_BEDSOON: s = pick(L_BEDSOON); break;
-    case TK_PETTED: s = pick(L_PETTED); break;
+    case TK_PETTED:
+      if (name[0] && random(2)) {
+        snprintf(buf, sizeof buf, pick(L_NAMED), name);
+        return buf;
+      }
+      s = pick(L_PETTED);
+      break;
     case TK_FED: s = pick(L_FED); break;
     case TK_SODA: s = pick(L_DRINK); break;
     case TK_LETTER: s = pick(L_LETTER); break;
@@ -218,6 +276,10 @@ const char *talkLine(TalkEvent e) {
         else if (between(m, 1080, ctx.bed > 1080 ? ctx.bed - 60 : 1320)) s = pick(L_EVENING);
         else if (ctx.bed > 60 && between(m, ctx.bed - 60, ctx.bed)) s = pick(L_LATE);
         if (s) break;
+      }
+      if (name[0] && roll >= 80) {
+        snprintf(buf, sizeof buf, pick(L_NAMED), name);
+        return buf;
       }
       s = pick(L_ANY);
       break;

@@ -74,6 +74,8 @@ constexpr int PET_NAME_MAX = 10;
 const char *petName(int skin);        // the name she gave it, or its default name
 const char *petCustomName(int skin);  // "" if she hasn't renamed it
 void petSetName(int skin, const char *name, uint32_t now);  // "" goes back to the default name
+const char *petCallsHer(int skin);    // the name this one always uses for her, or "": it takes turns (talk.h herNameFor)
+void petSetCallsHer(int skin, const char *name);
 bool petEating();    // the bowl is in its paws, not on the grass
 bool petDrinking();  // same for the can
 

@@ -1148,6 +1148,8 @@ void pageOpen(Page p, uint32_t now) {
 
 void pageClose() { pageOpen(PG_NONE, millis()); }
 
+void pageRedraw() { topDirty = bandDirty = true; }
+
 void pageOpenLetter(int i, uint32_t now, bool fromInbox) {
   if (i < 0 || i >= letters::count()) return;
   letterNo = i;

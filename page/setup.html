@@ -58,6 +58,8 @@ summary { font-weight: 600; cursor: pointer; }
 <h2>You</h2>
 <label for="name">Your name</label>
 <input id="name" maxlength="12" placeholder="For good mornings and the birthday card">
+<label for="nicks">Nicknames (with commas; the pals take turns, or pick one for each under Pals)</label>
+<input id="nicks" maxlength="63">
 <label>Birthday</label>
 <div class="row"><select id="bm"></select><select id="bd"></select></div>
 <label for="since">Together since</label>
@@ -100,6 +102,10 @@ summary { font-weight: 600; cursor: pointer; }
 <select id="night"><option value="0">Dim</option><option value="1">Clock only</option><option value="2">Off</option></select>
 <label for="bright">Brightness</label>
 <select id="bright"><option value="0">Auto (light sensor)</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option></select>
+<div id="glowRow"><label for="glow">Glow from the light on the back (off at night)</label>
+<select id="glow"><option value="0">Off</option><option value="1">Pink</option><option value="2">Warm</option><option value="3">Blue</option><option value="4">Purple</option><option value="5">Rainbow</option></select>
+<div class="check"><input id="glowHol" type="checkbox"><label for="glowHol" style="margin:0;color:var(--text)">In a holiday's colors on that holiday</label></div></div>
+<div class="check" id="flipRow"><input id="flip" type="checkbox"><label for="flip" style="margin:0;color:var(--text)">Upside down (if the clock stands the other way up)</label></div>
 <label for="scene">Room</label>
 <select id="scene"><option value="0">Auto (time and weather)</option><option value="1">Shuffle</option><option value="2">Always outside</option><option value="3">Always the living room</option><option value="4">Always the bedroom</option><option value="5">Always the dining room</option><option value="6">Always the game room</option></select>
 <label for="talk">Speech bubbles</label>
@@ -184,7 +190,7 @@ function fill() {
   $("#who").textContent = "Connected to " + st.device + ". Changes take effect when you tap Save.";
   $("#ver").textContent = "Firmware " + st.version;
   fillWifi(st.wifi);
-  $("#name").value = st.name;
+  $("#name").value = st.name; $("#nicks").value = st.nicks || "";
   const [m, d] = st.bday ? st.bday.split("-").map(Number) : [0, 0];
   $("#bm").value = m; $("#bd").value = d;
   $("#since").value = st.since; $("#cd").value = st.cd; $("#cdName").value = st.cdName;
@@ -215,18 +221,22 @@ function fill() {
       const inp = document.createElement("input"); inp.id = "pet" + i; inp.maxLength = 10; inp.placeholder = p.nick; inp.value = p.name;
       const row = document.createElement("div"); row.className = "checks";
       row.append(box("home" + i, "Lives here", p.home), box("visit" + i, "Visits", p.visit));
-      d.append(l, inp, row);
+      const calls = document.createElement("select"); calls.id = "calls" + i; calls.className = "calls"; calls.style.marginTop = "8px"; calls.setAttribute("aria-label", p.kind + " calls you");
+      calls.append(new Option(p.calls, p.calls)); calls.value = p.calls;
+      d.append(l, inp, calls, row);
     }
     pets.append(d);
   }
+  showCalls();
   $("#rem").textContent = "";
   for (const r of st.rem) addRem(r);
   $("#wake").value = hhmm(st.wake); $("#bed").value = hhmm(st.bed);
-  for (const k of ["night", "bright", "scene", "talk", "es", "hi"]) $("#" + k).value = String(st[k]);
+  for (const k of ["night", "bright", "glow", "scene", "talk", "es", "hi"]) $("#" + k).value = String(st[k]);
   if (st.lightSensor === false) $("#bright").options[0].text = "Normal";  // a board without a light sensor
   showMix();
   $("#friends").checked = st.friends;
   $("#crave").checked = st.crave;
+  $("#flip").checked = st.flip; $("#glowHol").checked = st.glowHol;
   for (const b of [1, 2, 4]) $("#h" + b).checked = (st.hol & b) !== 0;
   $("#ntfyOn").checked = st.ntfyOn; $("#ntfySrv").value = st.ntfySrv; $("#ntfyTopic").value = st.ntfyTopic; $("#ntfyReply").value = st.ntfyReply; $("#otaUrl").value = st.otaUrl;
   $("#ntfyTok").placeholder = st.ntfyTok ? "(saved)" : ""; $("#otaTok").placeholder = st.otaTok ? "(saved)" : "";
@@ -234,7 +244,7 @@ function fill() {
   $("#otaAuto").checked = st.otaAuto !== false; $("#otaAutoRow").style.display = st.otaOn ? "" : "none";
   $("#otaLink").hidden = !st.otaLink; $("#otaLink").href = st.otaLink || "#";
   if (st.desktop) {  // the desktop app: no Wi-Fi to set up; it doesn't update itself, but can say when a new version is out
-    $("#wifiSec").style.display = "none";
+    $("#wifiSec").style.display = "none"; $("#flipRow").style.display = $("#glowRow").style.display = "none";
     if (!st.otaOn) $("#otaBox").style.display = "none";
     for (const id of ["otaUrl", "otaTok"]) for (const el of [$("#" + id), $(`label[for=${id}]`)]) el.style.display = "none";
     $("label[for=otaAuto]").textContent = "Tell me when a new version is out (checks once a day)";
@@ -269,16 +279,27 @@ function remButton() { $("#remAdd").disabled = $("#rem").children.length >= 8; }
 
 async function refresh() { try { fillWifi((await api("/api/state")).wifi); } catch (e) {} }
 
+// What each pal calls her: one of the names above, or all of them in turn.
+function showCalls() {
+  const names = [...new Set([$("#name").value, ...$("#nicks").value.split(",")].map(s => s.trim().slice(0, 12)).filter(Boolean))];
+  for (const s of document.querySelectorAll(".calls")) {
+    const was = s.value;
+    s.replaceChildren(new Option("Calls you by each name in turn", ""), ...names.map(n => new Option("Calls you " + n, n)));
+    s.value = names.includes(was) ? was : "";
+    s.style.display = names.length > 1 ? "" : "none";
+  }
+}
+
 async function save() {
   const bm = Number($("#bm").value), bd = Number($("#bd").value);
   const body = {
-    name: $("#name").value.trim(), since: $("#since").value, cd: $("#cd").value, cdName: $("#cdName").value.trim(),
+    name: $("#name").value.trim(), nicks: $("#nicks").value.trim(), since: $("#since").value, cd: $("#cd").value, cdName: $("#cdName").value.trim(),
     bday: bm && bd ? String(bm).padStart(2, "0") + "-" + String(bd).padStart(2, "0") : "",
-    fahr: $("#fahr").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked,
+    fahr: $("#fahr").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked, flip: $("#flip").checked, glow: Number($("#glow").value), glowHol: $("#glowHol").checked,
     night: Number($("#night").value), bright: Number($("#bright").value), scene: Number($("#scene").value), talk: Number($("#talk").value),
     es: Number($("#es").value), hi: Number($("#hi").value),
     hol: ($("#h1").checked ? 1 : 0) | ($("#h2").checked ? 2 : 0) | ($("#h4").checked ? 4 : 0),
-    pets: st.pets.map((p, i) => ({ name: $("#pet" + i).value.trim(), home: $("#home" + i).checked, visit: $("#visit" + i).checked })),
+    pets: st.pets.map((p, i) => ({ name: $("#pet" + i).value.trim(), calls: $("#calls" + i).value, home: $("#home" + i).checked, visit: $("#visit" + i).checked })),
     rem: [...$("#rem").children].map(d => d.get()).filter(r => r.text || r.t),
     ntfyOn: $("#ntfyOn").checked, ntfySrv: $("#ntfySrv").value.trim(), ntfyTopic: $("#ntfyTopic").value.trim(), ntfyReply: $("#ntfyReply").value.trim(),
     otaUrl: $("#otaUrl").value.trim(), otaAuto: $("#otaAuto").checked, now: Math.floor(Date.now() / 1000),
@@ -351,6 +372,7 @@ const bm = $("#bm"), bd = $("#bd");
 bm.append(new Option("Month", "0")); MONTHS.forEach((m, i) => bm.append(new Option(m, String(i + 1))));
 bd.append(new Option("Day", "0")); for (let d = 1; d <= 31; d++) bd.append(new Option(String(d), String(d)));
 $("#talk").onchange = showMix;
+$("#name").onchange = $("#nicks").onchange = showCalls;
 $("#ssid").onchange = () => { $("#ssidOther").style.display = $("#ssid").value === "*" ? "block" : "none"; };
 $("#remAdd").onclick = () => addRem({});
 $("#otaCheck").onclick = async () => {

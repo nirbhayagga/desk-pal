@@ -7,6 +7,7 @@ enum NightMode : uint8_t { NM_DIM, NM_CLOCK, NM_OFF, NM_COUNT };       // what t
 enum BrightMode : uint8_t { BR_AUTO, BR_LOW, BR_MED, BR_HIGH, BR_COUNT };  // auto follows the light sensor
 enum SceneMode : uint8_t { SC_AUTO, SC_SHUFFLE, SC_OUTSIDE, SC_LIVING, SC_BEDROOM, SC_DINING, SC_GAME, SC_COUNT };
 enum TalkMode : uint8_t { TALK_OFF, TALK_EN, TALK_MIX, TALK_COUNT };  // speech bubbles; MIX adds Spanish and Hindi
+enum GlowMode : uint8_t { GL_OFF, GL_PINK, GL_WARM, GL_BLUE, GL_PURPLE, GL_RAINBOW, GL_COUNT };  // the light on the back
 enum HolidayGroup : uint8_t { HOL_CATHOLIC = 1, HOL_MEXICAN = 2, HOL_INDIAN = 4 };
 
 struct Settings {
@@ -16,7 +17,11 @@ struct Settings {
   uint8_t talk = TALK_EN;
   uint8_t es = 3, hi = 2;  // Spanish and Hindi when mixed: 0 never, 1 its holidays, 2 sometimes, 3 often
   bool cravings = true;    // now and then a pal wants a dish or a drink
+  bool flip = false;       // the picture upside down
+  uint8_t glow = GL_OFF;
+  bool glowHol = true;     // on a holiday, the glow has its colors
   char owner[13] = "";    // her name
+  char nicks[64] = "";    // more names for her, with commas between (talk.h herNameFor)
   // Dates: YYYY-MM-DD, the birthday MM-DD; "" for none.
   char since[11] = "", birthday[6] = "", countdown[11] = "", countdownName[24] = "";
   // Where she is: weather, sunrise and sunset, and the clock's time zone (POSIX form).
