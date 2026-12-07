@@ -8,6 +8,7 @@ namespace net {
 
 constexpr int MAX_NETS = 4;
 
+void scrub();                 // at startup: really erases what was deleted (a forgotten network's password)
 void begin();                 // starts trying the saved networks in the background
 void loop(uint32_t now);
 

@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <WiFi.h>
+#include <esp_partition.h>
 
 namespace {
 
@@ -104,6 +105,29 @@ void nowOnline(uint32_t now) {
 }
 
 }  // namespace
+
+// Deleting a saved setting only marks it deleted: a forgotten network's password stays readable in
+// the flash until that page is reused. This writes zeros over everything marked deleted (flash can
+// go from 1 to 0 without erasing the page). At startup, before anything else uses the storage.
+void net::scrub() {
+  const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, nullptr);
+  if (!p) return;
+  static const uint8_t ZERO[32] = {};
+  int n = 0;
+  for (uint32_t page = 0; page + 4096 <= p->size; page += 4096) {  // a 32-byte header, 2 bits of state for each entry, 126 entries
+    uint32_t state;
+    uint8_t bits[32], e[32];
+    if (esp_partition_read(p, page, &state, sizeof state) != ESP_OK || esp_partition_read(p, page + 32, bits, sizeof bits) != ESP_OK) return;
+    if (state != 0xFFFFFFFE && state != 0xFFFFFFFC) continue;  // in use, or full
+    for (int i = 0; i < 126; i++) {
+      if (bits[i / 4] >> (i % 4 * 2) & 3) continue;  // 3 never used, 2 in use, 0 deleted
+      const uint32_t at = page + 64 + i * 32;
+      if (esp_partition_read(p, at, e, sizeof e) != ESP_OK) return;
+      if (memcmp(e, ZERO, sizeof e) && esp_partition_write(p, at, ZERO, sizeof ZERO) == ESP_OK) n++;
+    }
+  }
+  if (n) Serial.printf("storage: %d deleted entries cleared\n", n);
+}
 
 void net::begin() {
   WiFi.persistent(false);

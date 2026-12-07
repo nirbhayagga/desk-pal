@@ -1552,6 +1552,9 @@ static void handleSerial(uint32_t now) {
 
 void setup() {
   Serial.begin(115200);
+#ifndef DESKTOP
+  net::scrub();
+#endif
   pinMode(LED_R, OUTPUT);
   pinMode(LED_G, OUTPUT);
   pinMode(LED_B, OUTPUT);
