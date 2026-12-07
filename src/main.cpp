@@ -1363,6 +1363,7 @@ static void runCommand(char *cmd, uint32_t now) {
     alarmStart(now);
   } else if (sscanf(cmd, "volume %d", &a) == 1) {  // until the settings change, like glow
     cfg.sound = constrain(a, 0, SND_COUNT - 1);
+    cfg.speaker = true;
   } else if (!strcmp(cmd, "reminders")) {
     Serial.printf("reminders: %d", reminders::count());
     for (int i = 0; i < reminders::count(); i++) {

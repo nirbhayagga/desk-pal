@@ -113,7 +113,8 @@ summary { font-weight: 600; cursor: pointer; }
 <div class="row" id="mix"><div><label for="es">Spanish</label><select id="es"><option value="0">Never</option><option value="1">Mexican holidays</option><option value="2">Sometimes</option><option value="3">Often</option></select></div>
 <div><label for="hi">Hindi</label><select id="hi"><option value="0">Never</option><option value="1">Indian holidays</option><option value="2">Sometimes</option><option value="3">Often</option></select></div></div>
 <p class="note" id="mixnote">Either one comes up more on its own holidays (when that holiday group is on, below).</p>
-<div id="soundRow"><label for="sound">Sounds (with a speaker plugged in; only reminders and alarms at night)</label>
+<div id="soundRow"><div class="check"><input id="speaker" type="checkbox"><label for="speaker" style="margin:0;color:var(--text)">A speaker is plugged into the board (it has none built in)</label></div>
+<label for="sound">Sounds (only reminders and alarms at night)</label>
 <select id="sound"><option value="0">Off</option><option value="1">Quiet</option><option value="2">Normal</option><option value="3">Loud</option></select></div>
 <div class="check"><input id="friends" type="checkbox"><label for="friends" style="margin:0;color:var(--text)">Friends drop by</label></div>
 <div class="check"><input id="crave" type="checkbox"><label for="crave" style="margin:0;color:var(--text)">Cravings (now and then a pal wants a certain dish or drink)</label></div>
@@ -238,7 +239,7 @@ function fill() {
   showMix();
   $("#friends").checked = st.friends;
   $("#crave").checked = st.crave;
-  $("#flip").checked = st.flip; $("#glowHol").checked = st.glowHol;
+  $("#flip").checked = st.flip; $("#glowHol").checked = st.glowHol; $("#speaker").checked = st.speaker; showSound();
   for (const b of [1, 2, 4]) $("#h" + b).checked = (st.hol & b) !== 0;
   $("#ntfyOn").checked = st.ntfyOn; $("#ntfySrv").value = st.ntfySrv; $("#ntfyTopic").value = st.ntfyTopic; $("#ntfyReply").value = st.ntfyReply; $("#otaUrl").value = st.otaUrl;
   $("#ntfyTok").placeholder = st.ntfyTok ? "(saved)" : ""; $("#otaTok").placeholder = st.otaTok ? "(saved)" : "";
@@ -269,7 +270,7 @@ function addRem(r) {
   const date = document.createElement("input"); date.type = "date"; date.value = r.date || "";
   const text = document.createElement("input"); text.maxLength = 32; text.placeholder = "Take a break"; text.value = r.text || "";
   const ring = document.createElement("input"); ring.type = "checkbox"; ring.checked = !!r.ring;
-  const ringRow = document.createElement("label"); ringRow.className = "check"; ringRow.style.color = "var(--text)"; ringRow.append(ring, "Ring like an alarm");
+  const ringRow = document.createElement("label"); ringRow.className = "check"; ringRow.style.color = "var(--text)"; ringRow.append(ring, Object.assign(document.createElement("span"), {className: "ringText"}));
   const del = document.createElement("button"); del.type = "button"; del.textContent = "Remove"; del.onclick = () => { d.remove(); remButton(); };
   const showDate = () => { date.hidden = days.value !== "0"; };
   days.onchange = showDate; showDate();
@@ -278,6 +279,13 @@ function addRem(r) {
   d.get = () => ({ t: t.value, days: Number(days.value), date: date.value, text: text.value.trim(), ring: ring.checked });
   box.append(d);
   remButton();
+  showSound();
+}
+// Without a speaker there are no sounds, and an alarm is only the lights.
+function showSound() {
+  const on = $("#speaker").checked || !!st.desktop;
+  $("#sound").disabled = !on; $("#sound").style.opacity = on ? "" : "0.45";
+  for (const s of document.querySelectorAll(".ringText")) s.textContent = "Ring like an alarm" + (on ? "" : " (no speaker: it only lights up)");
 }
 function remButton() { $("#remAdd").disabled = $("#rem").children.length >= 8; }
 
@@ -299,7 +307,7 @@ async function save() {
   const body = {
     name: $("#name").value.trim(), nicks: $("#nicks").value.trim(), since: $("#since").value, cd: $("#cd").value, cdName: $("#cdName").value.trim(),
     bday: bm && bd ? String(bm).padStart(2, "0") + "-" + String(bd).padStart(2, "0") : "",
-    fahr: $("#fahr").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked, flip: $("#flip").checked, glow: Number($("#glow").value), glowHol: $("#glowHol").checked, sound: Number($("#sound").value),
+    fahr: $("#fahr").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked, flip: $("#flip").checked, glow: Number($("#glow").value), glowHol: $("#glowHol").checked, sound: Number($("#sound").value), speaker: $("#speaker").checked,
     night: Number($("#night").value), bright: Number($("#bright").value), scene: Number($("#scene").value), talk: Number($("#talk").value),
     es: Number($("#es").value), hi: Number($("#hi").value),
     hol: ($("#h1").checked ? 1 : 0) | ($("#h2").checked ? 2 : 0) | ($("#h4").checked ? 4 : 0),
@@ -376,6 +384,7 @@ const bm = $("#bm"), bd = $("#bd");
 bm.append(new Option("Month", "0")); MONTHS.forEach((m, i) => bm.append(new Option(m, String(i + 1))));
 bd.append(new Option("Day", "0")); for (let d = 1; d <= 31; d++) bd.append(new Option(String(d), String(d)));
 $("#talk").onchange = showMix;
+$("#speaker").onchange = showSound;
 $("#name").onchange = $("#nicks").onchange = showCalls;
 $("#ssid").onchange = () => { $("#ssidOther").style.display = $("#ssid").value === "*" ? "block" : "none"; };
 $("#remAdd").onclick = () => addRem({});

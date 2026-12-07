@@ -201,7 +201,7 @@ void stop() {
 
 void play(Kind k, float pitch, int level) {
   if (level < 0) level = cfg.sound;
-  if (k == NONE || k >= COUNT || level == SND_OFF || (night && k < REMINDER)) return;
+  if (!cfg.speaker || k == NONE || k >= COUNT || level == SND_OFF || (night && k < REMINDER)) return;
   portENTER_CRITICAL(&mux);
   const bool start = !busy;
   if (start || (k != CHIRP && k >= next)) {

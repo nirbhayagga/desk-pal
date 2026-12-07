@@ -111,6 +111,7 @@ void buildState(JsonDocument &d) {
   d["flip"] = cfg.flip;
   d["glow"] = cfg.glow;
   d["glowHol"] = cfg.glowHol;
+  d["speaker"] = cfg.speaker;
   d["sound"] = cfg.sound;
   d["hol"] = cfg.holidays;
   d["ntfyOn"] = cfg.ntfyOn;
@@ -236,6 +237,7 @@ const char *applySave(JsonDocument &in) {
   if (in["crave"].is<bool>()) cfg.cravings = in["crave"];
   if (in["flip"].is<bool>()) cfg.flip = in["flip"];
   if (in["glow"].is<int>()) cfg.glow = constrain(in["glow"].as<int>(), 0, GL_COUNT - 1);
+  if (in["speaker"].is<bool>()) cfg.speaker = in["speaker"];
   if (in["sound"].is<int>()) cfg.sound = constrain(in["sound"].as<int>(), 0, SND_COUNT - 1);
   if (in["glowHol"].is<bool>()) cfg.glowHol = in["glowHol"];
   if (in["ntfyOn"].is<bool>()) cfg.ntfyOn = in["ntfyOn"];
@@ -320,7 +322,7 @@ const char *applySave(JsonDocument &in) {
     reminders::set(list, k);
   }
   settingsSave();
-  if (cfg.sound != old.sound) sound::play(sound::LETTER);  // so she hears how loud that is
+  if (cfg.sound != old.sound || cfg.speaker != old.speaker) sound::play(sound::LETTER);  // so she hears how loud that is
   if (tz) settingsApplyTime();
   // The phone's clock, when the board has no better one.
   if (in["now"].is<long long>() && (!clockKnown() || !net::online())) clockSetEpoch((time_t)in["now"].as<long long>());

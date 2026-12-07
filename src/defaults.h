@@ -132,7 +132,11 @@
 #ifndef GLOW_HOLIDAYS
 #define GLOW_HOLIDAYS 1
 #endif
-// With a speaker in the board's speaker plug: 0 no sounds, 1 quiet, 2 normal, 3 loud.
+// A speaker is in the board's speaker plug (the board can't tell by itself; she can say so on the
+// phone page), and how loud: 0 no sounds, 1 quiet, 2 normal, 3 loud.
+#ifndef SPEAKER
+#define SPEAKER 0
+#endif
 #ifndef SOUNDS
 #define SOUNDS 2
 #endif

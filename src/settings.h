@@ -20,6 +20,7 @@ struct Settings {
   bool cravings = true;    // now and then a pal wants a dish or a drink
   bool flip = false;       // the picture upside down
   uint8_t glow = GL_OFF;
+  bool speaker = false;    // there's one in the board's plug
   uint8_t sound = SND_NORMAL;
   bool glowHol = true;     // on a holiday, the glow has its colors
   char owner[13] = "";    // her name
