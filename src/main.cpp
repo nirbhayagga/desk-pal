@@ -33,6 +33,7 @@
 #include "portal.h"
 #include "scene.h"
 #include "settings.h"
+#include "sound.h"
 #include "skins.h"
 #include "talk.h"
 #include "theme.h"
@@ -40,9 +41,6 @@
 
 static const int TOUCH_CS = 33, TOUCH_IRQ = 36, TOUCH_CLK = 25, TOUCH_MISO = 39, TOUCH_MOSI = 32;
 static const int LED_R = BOARD_E32 ? 22 : 4, LED_G = 16, LED_B = 17, BOOT_BTN = 0, BACKLIGHT = 21, LIGHT_PIN = 34;
-#if BOARD_E32
-static const int AMP_EN = 4;  // the ESP32-32E's speaker amplifier, on while low: kept off
-#endif
 
 // Raw touch readings at the screen edges. These defaults are rough; the touch setup
 // screen measures the real ones and saves them.
@@ -91,6 +89,11 @@ static bool otaWanted = false;  // the phone page asked for an update check
 static reminders::Reminder remNow;  // a reminder showing: line 2 and the pet's bubble, until she taps
 static bool remOn = false;
 static uint32_t remUntil = 0, remNextSay = 0;
+static reminders::Reminder alarmRem;  // an alarm: rings until a touch, and again after a snooze
+static bool alarmOn = false, alarmTouch = false;
+static uint32_t alarmFrom = 0, alarmRing = 0, alarmAgain = 0, snoozedAt = 0;  // alarmAgain: snoozing until then (0: not)
+static const uint32_t SNOOZE_MS = 9 * 60000UL;
+static tm snoozeTo;  // the time it rings again, to show
 static int roomHeld = -1;  // a room she sent it to (a double-tap at the edge), until roomHeldUntil or bedtime
 static uint32_t roomHeldUntil = 0;
 
@@ -128,7 +131,9 @@ static void glow(bool on, uint32_t now) {
   float c[3] = {0, 0, 0};  // as on the screen, 0-255
   uint8_t a[3], b[3];
   const int fade = 10000, k = now / fade % 3;
-  if (cfg.glowHol && sceneRimColor(theme.rim, k, a) && sceneRimColor(theme.rim, k + 1, b)) {
+  if (alarmOn) {
+    c[0] = 255, c[1] = 200, c[2] = 120;
+  } else if (cfg.glowHol && sceneRimColor(theme.rim, k, a) && sceneRimColor(theme.rim, k + 1, b)) {
     const float f = now % fade / (float)fade;
     for (int i = 0; i < 3; i++) c[i] = a[i] + (b[i] - a[i]) * f;
   } else if (cfg.glow == GL_RAINBOW) {
@@ -139,7 +144,7 @@ static void glow(bool on, uint32_t now) {
     const uint8_t *s = cfg.glow == GL_WARM ? WARM : cfg.glow == GL_BLUE ? BLUE : cfg.glow == GL_PURPLE ? PURPLE : PINK;
     for (int i = 0; i < 3; i++) c[i] = s[i];
   }
-  const float breath = on ? 0.7f - 0.3f * cosf(now % 8000 * (2 * PI / 8000)) : 0;
+  const float breath = on ? 0.7f - 0.3f * cosf(now % (alarmOn ? 1000 : 8000) * (2 * PI / (alarmOn ? 1000 : 8000))) : 0;
   static const float BALANCE[] = {1, 0.5f, 0.7f};  // the green and blue ones look brighter than the red
   const int pins[] = {LED_R, LED_G, LED_B};
   for (int i = 0; i < 3; i++) ledcWrite(pins[i], 4095 - (int)(4095 * breath * BALANCE[i] * powf(c[i] / 255, 2.2f)));
@@ -495,6 +500,7 @@ static void showHeart(uint32_t now) {
   screenOff = false;
   brightUntil = now + 60000;
   petAct(ACT_LOVE, now);
+  sound::play(sound::HEART);
   petSay(heartFrom[0] ? "<3 <3 <3" : "<3", now, 5000);
   topDirty = true;
 }
@@ -530,6 +536,7 @@ void appSendHeart() {
   toUtf8(cfg.owner, from, sizeof from);
   netbg::sendHeart(from);
   petAct(ACT_LOVE, now);
+  sound::play(sound::SENT);
 }
 
 void appCheckUpdate() { otaWanted = true; }
@@ -638,7 +645,7 @@ static void updateLine2(const tm &t, uint32_t now, bool force) {
   const char *items[12];
   uint16_t colors[12];
   int n = 0;
-  char cd[48], ny[40], al[3][40], hf[40], nm[40];
+  char cd[48], ny[40], al[3][40], hf[40], nm[40], sn[40];
   if (lastMinuteOfYear(t)) {
     snprintf(ny, sizeof ny, "New Year in %d seconds!", 60 - t.tm_sec);
     items[n] = ny;
@@ -658,6 +665,16 @@ static void updateLine2(const tm &t, uint32_t now, bool force) {
     }
     if (remOn) {  // a reminder has line 2 to itself until it's seen
       items[n] = remNow.text;
+      colors[n++] = C_ALERT;
+      if (alarmOn) {
+        items[n] = "Tap: snooze  Hold: off";
+        colors[n++] = C_YELLOW;
+      }
+      goto shown;
+    }
+    if (alarmAgain) {
+      snprintf(sn, sizeof sn, "Snooze to %d:%02d. Tap: off", (snoozeTo.tm_hour + 11) % 12 + 1, snoozeTo.tm_min);
+      items[n] = sn;
       colors[n++] = C_ALERT;
       goto shown;
     }
@@ -747,6 +764,11 @@ static void bandTap(int x, int y, uint32_t now) {
     petSay("Got it!", now, 3000);
     topDirty = true;
   }
+  if (alarmAgain && now - snoozedAt > 20000) {  // up already: not with the tap that snoozed it
+    alarmAgain = 0;
+    petSay("Alarm's off!", now, 3000);
+    lastMin = -1;
+  }
   const bool onPet = x >= petX() - 4 && x < petX() + 68;
   if (now - lastAt > 450 || abs(x - lastX) > 40 || onPet) {
     lastAt = now, lastX = x;
@@ -778,6 +800,31 @@ static void showReminder(uint32_t now) {
   brightUntil = now + 60000;
   if (page != PG_NONE && !pageFullScreen()) pageClose();
   petAct(ACT_WAVE, now);
+  if (!remNow.ring) sound::play(sound::REMINDER);
+  topDirty = true;
+}
+
+// An alarm: the same, but it rings (see loop) until she touches the screen.
+static void alarmStart(uint32_t now) {
+  remNow = alarmRem;
+  showReminder(now);
+  if (page != PG_NONE) pageClose();
+  alarmOn = true;
+  alarmAgain = 0;
+  alarmFrom = alarmRing = now;
+  Serial.println("alarm: ringing");
+  lastMin = -1;
+}
+
+static void alarmEnd(bool snooze, uint32_t now) {
+  sound::stop();
+  alarmOn = remOn = false;
+  snoozedAt = now;
+  alarmAgain = snooze ? (now + SNOOZE_MS) | 1 : 0;
+  const time_t at = time(nullptr) + SNOOZE_MS / 1000;
+  localtime_r(&at, &snoozeTo);
+  petSay(snooze ? "Nine more minutes..." : "Good job!", now, 4000);
+  lastMin = -1;
   topDirty = true;
 }
 
@@ -901,7 +948,10 @@ static void minuteTick(const tm &t, uint32_t now) {
       sceneFountains(now);
       if (cfg.talk && random(2)) petSay(talkLine(TK_FOUNTAIN), now, 4000, 1500);
     }
-    if (fresh && reminders::due(t, remNow)) showReminder(now);
+    if (fresh && reminders::due(t, remNow)) {
+      if (remNow.ring) alarmRem = remNow, alarmStart(now);
+      else showReminder(now);
+    }
     // Updates: once a night, at a minute after 3 AM that's this board's own. (The desktop app
     // keeps its own daily check: desktop/net_desk.cpp.)
 #ifndef DESKTOP
@@ -1193,6 +1243,7 @@ static void drawClockOnly(const tm &t) {
 //   reset letters              every letter unread again (testing opens them)
 //   sphere 3  / sphere -1      hold one Sphere picture (theme.h SphereImg) / take turns again
 //   flip                       the picture upside down, or back (not saved until the settings are)
+//   sound 1..8, volume 0..3    plays one (sound.h Kind); how loud (settings.h SoundMode)
 //   glow 0..5                  the light on the back (settings.h GlowMode; not saved until the settings are)
 //   light, net, perf           light sensor, Wi-Fi state, frame time and free memory
 //   pets / next                who lives here and who visits / switch to the next one that lives here
@@ -1304,7 +1355,14 @@ static void runCommand(char *cmd, uint32_t now) {
     appSendHeart();
   } else if (!strncmp(cmd, "remind ", 7)) {  // shows one now (for testing)
     snprintf(remNow.text, sizeof remNow.text, "%s", cmd + 7);
+    remNow.ring = 0;
     showReminder(now);
+  } else if (!strncmp(cmd, "alarm ", 6)) {  // the same, ringing
+    snprintf(alarmRem.text, sizeof alarmRem.text, "%s", cmd + 6);
+    alarmRem.ring = 1;
+    alarmStart(now);
+  } else if (sscanf(cmd, "volume %d", &a) == 1) {  // until the settings change, like glow
+    cfg.sound = constrain(a, 0, SND_COUNT - 1);
   } else if (!strcmp(cmd, "reminders")) {
     Serial.printf("reminders: %d", reminders::count());
     for (int i = 0; i < reminders::count(); i++) {
@@ -1332,6 +1390,8 @@ static void runCommand(char *cmd, uint32_t now) {
     for (int s = 0; s < skinCount(); s++)
       if (petVisits(s)) Serial.printf(" %s", petName(s));
     Serial.println();
+  } else if (sscanf(cmd, "sound %d", &a) == 1) {
+    sound::play((sound::Kind)constrain(a, 0, sound::COUNT - 1));
   } else if (sscanf(cmd, "glow %d", &a) == 1) {
     cfg.glow = constrain(a, 0, GL_COUNT - 1);
   } else if (!strcmp(cmd, "flip")) {
@@ -1401,7 +1461,8 @@ static void runCommand(char *cmd, uint32_t now) {
     settingsReset();
     petReset(now);
     reminders::set(nullptr, 0);
-    remOn = false;
+    remOn = alarmOn = false;
+    alarmAgain = 0;
     lastMin = -1;
   } else if (!strcmp(cmd, "demo")) {
     dates = {"2024-06-01", "", "", "", "", ""};
@@ -1486,10 +1547,7 @@ void setup() {
 #ifndef DESKTOP
   glowBegin();
 #endif
-#if BOARD_E32
-  pinMode(AMP_EN, OUTPUT);
-  digitalWrite(AMP_EN, HIGH);
-#endif
+  sound::begin();
   pinMode(BOOT_BTN, INPUT_PULLUP);
 
   tft.init();
@@ -1569,7 +1627,8 @@ void loop() {
   }
   if (bootIsDown && held > 10000) resetWifiAndRestart();
   if (!bootIsDown && bootWasDown) {
-    if (held < 1000) screenOff = !screenOff;
+    if (alarmOn) alarmEnd(true, now);
+    else if (held < 1000) screenOff = !screenOff;
     if (bootHint) touchSetupStart();
     bootHint = false;
   }
@@ -1590,7 +1649,9 @@ void loop() {
     longDone = false;
     petHush();
     friendsHush();
-    if (screenOff || dark) {
+    if (alarmOn) {
+      alarmTouch = true;  // this touch is for the alarm
+    } else if (screenOff || dark) {
       screenOff = false;
       swallow = true;  // this touch only wakes the screen
     } else if (page != PG_NONE && (ty < BAND_Y || pageFullScreen())) {
@@ -1602,7 +1663,14 @@ void loop() {
   wasTouching = touching;
   const bool tap = released && now - touchStart < 400;
   if (touching) brightUntil = now + 60000;
-  if (swallow) {
+  if (alarmTouch) {
+    if (alarmOn && touching && now - touchStart > 1500) alarmEnd(false, now);
+    if (released) {
+      if (alarmOn) alarmEnd(true, now);
+      alarmTouch = false;
+    }
+    touching = false;
+  } else if (swallow) {
     if (released) swallow = false;
     touching = false;
   } else if (onPage) {
@@ -1646,6 +1714,20 @@ void loop() {
     pendingLetter = -1;
   }
   pageUpdate(now);
+  if (alarmAgain && (int32_t)(now - alarmAgain) >= 0) alarmStart(now);
+  if (alarmOn) {
+    screenOff = false;
+    brightUntil = now + 60000;
+    if (now - alarmFrom > 10 * 60000UL) {
+      alarmOn = false;  // nobody's here: it stays on line 2 like any reminder
+      topDirty = true;
+    } else if ((int32_t)(now - alarmRing) >= 0) {  // quiet at first, then the setting, then loud
+      const uint32_t s = (now - alarmFrom) / 1000;
+      sound::play(sound::ALARM, 1, s < 12 ? SND_QUIET : s < 30 ? max<int>(cfg.sound, SND_NORMAL) : SND_LOUD);
+      petAct(ACT_WAVE, now);
+      alarmRing = now + 2600;
+    }
+  }
   if (remOn && (int32_t)(now - remUntil) >= 0) {
     remOn = false;
     topDirty = true;
@@ -1723,6 +1805,7 @@ void loop() {
     topDirty = true;
   }
   petSetSleepy(night);
+  sound::quiet(night);
 
   // Brightness: the setting (or the light sensor) by day; at night, what the Night setting says,
   // except for a minute after a touch.
@@ -1738,7 +1821,7 @@ void loop() {
   else if (idleNight) level = cfg.night == NM_OFF ? 0 : cfg.night == NM_CLOCK ? 14 : min<uint8_t>(level, NIGHT_BRIGHTNESS);
   setBacklight(level);
 #ifndef DESKTOP
-  glow(cfg.glow != GL_OFF && !screenOff && !night, now);
+  glow(alarmOn || (cfg.glow != GL_OFF && !screenOff && !night), now);
 #endif
   dark = level == 0 || clockOnly;
   if (topDirty && !bootHint && !clockOnly) redrawTop();

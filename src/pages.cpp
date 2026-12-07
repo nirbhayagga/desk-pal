@@ -15,6 +15,7 @@
 #include "pet.h"
 #include "defaults.h"
 #include "settings.h"
+#include "sound.h"
 #include "skins.h"
 #include "talk.h"
 #ifdef DESKTOP
@@ -787,10 +788,12 @@ void spinDone(uint32_t now) {
     p.putUShort("jack", jackpots);
     p.end();
     petCelebrate(now);
+    sound::play(sound::JACKPOT);
     if (cfg.talk) petSay(talkLine(TK_JACKPOT), now, 4000, 600);
   } else if (two) {
     slotMsg = "Two of a kind!";
     petAct(ACT_HAPPY, now);
+    sound::play(sound::WIN);
     if (cfg.talk && random(2)) petSay(talkLine(TK_WIN), now, 3000);
   } else {
     static const char *const MISS[] = {"So close!", "Spin again!", "Next one's lucky!"};

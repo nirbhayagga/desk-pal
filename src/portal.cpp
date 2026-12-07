@@ -17,6 +17,7 @@
 #include "net.h"
 #include "pet.h"
 #include "settings.h"
+#include "sound.h"
 #include "setup_page.h"
 #include "skins.h"
 #include "text.h"
@@ -110,6 +111,7 @@ void buildState(JsonDocument &d) {
   d["flip"] = cfg.flip;
   d["glow"] = cfg.glow;
   d["glowHol"] = cfg.glowHol;
+  d["sound"] = cfg.sound;
   d["hol"] = cfg.holidays;
   d["ntfyOn"] = cfg.ntfyOn;
   d["ntfySrv"] = cfg.ntfyServer;
@@ -145,6 +147,7 @@ void buildState(JsonDocument &d) {
     o["days"] = r.days;
     o["date"] = r.date;
     o["text"] = utf8(r.text);
+    o["ring"] = r.ring == 1;
   }
   JsonObject w = d["wifi"].to<JsonObject>();
   w["online"] = net::online();
@@ -233,6 +236,7 @@ const char *applySave(JsonDocument &in) {
   if (in["crave"].is<bool>()) cfg.cravings = in["crave"];
   if (in["flip"].is<bool>()) cfg.flip = in["flip"];
   if (in["glow"].is<int>()) cfg.glow = constrain(in["glow"].as<int>(), 0, GL_COUNT - 1);
+  if (in["sound"].is<int>()) cfg.sound = constrain(in["sound"].as<int>(), 0, SND_COUNT - 1);
   if (in["glowHol"].is<bool>()) cfg.glowHol = in["glowHol"];
   if (in["ntfyOn"].is<bool>()) cfg.ntfyOn = in["ntfyOn"];
   if (in["otaAuto"].is<bool>()) cfg.otaAuto = in["otaAuto"];
@@ -274,7 +278,7 @@ const char *applySave(JsonDocument &in) {
     }
     petSetSets(home, visit);
   }
-  if (in["rem"].is<JsonArray>()) {  // [{t: "HH:MM", days: 0-127 (0: once), date: "YYYY-MM-DD", text}]
+  if (in["rem"].is<JsonArray>()) {  // [{t: "HH:MM", days: 0-127 (0: once), date: "YYYY-MM-DD", text, ring}]
     JsonArray in_rem = in["rem"];
     if (in_rem.size() > reminders::MAX) {
       cfg = old;
@@ -292,11 +296,13 @@ const char *applySave(JsonDocument &in) {
       }
       r.minute = h * 60 + m;
       r.days = (o["days"] | 127) & 127;
+      r.ring = o["ring"] | false;
       toScreen(o["text"] | "", r.text, sizeof r.text);
       char *e = r.text + strlen(r.text);  // trimmed: spaces alone aren't words
       while (e > r.text && e[-1] == ' ') *--e = 0;
       const size_t lead = strspn(r.text, " ");
       memmove(r.text, r.text + lead, strlen(r.text + lead) + 1);
+      if (!r.text[0] && r.ring) snprintf(r.text, sizeof r.text, "Alarm!");
       if (!r.text[0]) {
         cfg = old;
         return "A reminder needs some words.";
@@ -314,6 +320,7 @@ const char *applySave(JsonDocument &in) {
     reminders::set(list, k);
   }
   settingsSave();
+  if (cfg.sound != old.sound) sound::play(sound::LETTER);  // so she hears how loud that is
   if (tz) settingsApplyTime();
   // The phone's clock, when the board has no better one.
   if (in["now"].is<long long>() && (!clockKnown() || !net::online())) clockSetEpoch((time_t)in["now"].as<long long>());

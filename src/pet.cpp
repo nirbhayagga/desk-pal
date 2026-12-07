@@ -8,6 +8,7 @@
 #include "food.h"
 #include "scene.h"
 #include "settings.h"
+#include "sound.h"
 #include "talk.h"
 
 namespace {
@@ -344,6 +345,7 @@ void petDeliver(uint32_t now) {
   x = random(2) ? -petW() : bandW;  // walk in from off screen
   walkTo((bandW - petW()) / 2, ACT_CARRY, now);
   petSay(talkLine(TK_LETTER), now, 8000, 2500);
+  sound::play(sound::LETTER);
 }
 
 void petHoldLetter(bool h) { holding = h; }
@@ -585,6 +587,7 @@ void petTouch(bool down, int sx, int sy, uint32_t now) {
       oneShot(ACT_HAPPY, now);
     } else if (pressOnPet) {
       oneShot(tap ? ACT_HAPPY : ACT_LOVE, now);
+      sound::play(sound::CHIRP, 0.7f + skinId(skin) % 64 / 80.0f);  // each pal's own voice
       if (tap)
         for (int i = 0; i < 3; i++) heart(now);
       if (!tap && cfg.talk && random(3) == 0) petSay(talkLine(TK_PETTED), now, 3500);

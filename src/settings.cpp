@@ -56,6 +56,7 @@ void settingsLoad() {
   cfg.cravings = getNum(p, "crave", CRAVINGS);
   cfg.flip = getNum(p, "flip", SCREEN_FLIP);
   cfg.glow = getNum(p, "glow", GLOW) % GL_COUNT;
+  cfg.sound = getNum(p, "sound", SOUNDS) % SND_COUNT;
   cfg.glowHol = getNum(p, "glowHol", GLOW_HOLIDAYS);
   cfg.ntfyOn = getNum(p, "ntfyOn", 1);
   cfg.otaAuto = getNum(p, "otaAuto", 1);
@@ -98,6 +99,7 @@ void settingsSave() {
   putNum(p, "crave", cfg.cravings, CRAVINGS);
   putNum(p, "flip", cfg.flip, SCREEN_FLIP);
   putNum(p, "glow", cfg.glow, GLOW);
+  putNum(p, "sound", cfg.sound, SOUNDS);
   putNum(p, "glowHol", cfg.glowHol, GLOW_HOLIDAYS);
   putNum(p, "ntfyOn", cfg.ntfyOn, 1);
   putNum(p, "otaAuto", cfg.otaAuto, 1);

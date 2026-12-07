@@ -41,6 +41,9 @@ letters in place of personal ones.
   sticks to its own.
 - **A glow on the wall** from the light on the back, in a color you pick, and in a holiday's colors
   on that holiday. The picture can also be turned upside down, for a board that stands the other way up.
+- **Reminders and alarms:** a pal says it at the time; an alarm rings until you touch the screen (tap to
+  snooze, hold for off).
+- **Sounds,** with a small speaker in the board's speaker plug: letters, hearts, wins, and each pal's own chirp.
 - **Setup from a phone:** the board makes its own Wi-Fi network and shows a QR code; the page
   it opens sets up Wi-Fi, the city, names and dates.
 - **Signed updates over Wi-Fi** with automatic rollback ([ota/](ota/README.md)).

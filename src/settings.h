@@ -8,6 +8,7 @@ enum BrightMode : uint8_t { BR_AUTO, BR_LOW, BR_MED, BR_HIGH, BR_COUNT };  // au
 enum SceneMode : uint8_t { SC_AUTO, SC_SHUFFLE, SC_OUTSIDE, SC_LIVING, SC_BEDROOM, SC_DINING, SC_GAME, SC_COUNT };
 enum TalkMode : uint8_t { TALK_OFF, TALK_EN, TALK_MIX, TALK_COUNT };  // speech bubbles; MIX adds Spanish and Hindi
 enum GlowMode : uint8_t { GL_OFF, GL_PINK, GL_WARM, GL_BLUE, GL_PURPLE, GL_RAINBOW, GL_COUNT };  // the light on the back
+enum SoundMode : uint8_t { SND_OFF, SND_QUIET, SND_NORMAL, SND_LOUD, SND_COUNT };  // the board's speaker (sound.h)
 enum HolidayGroup : uint8_t { HOL_CATHOLIC = 1, HOL_MEXICAN = 2, HOL_INDIAN = 4 };
 
 struct Settings {
@@ -19,6 +20,7 @@ struct Settings {
   bool cravings = true;    // now and then a pal wants a dish or a drink
   bool flip = false;       // the picture upside down
   uint8_t glow = GL_OFF;
+  uint8_t sound = SND_NORMAL;
   bool glowHol = true;     // on a holiday, the glow has its colors
   char owner[13] = "";    // her name
   char nicks[64] = "";    // more names for her, with commas between (talk.h herNameFor)

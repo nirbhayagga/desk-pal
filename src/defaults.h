@@ -132,6 +132,10 @@
 #ifndef GLOW_HOLIDAYS
 #define GLOW_HOLIDAYS 1
 #endif
+// With a speaker in the board's speaker plug: 0 no sounds, 1 quiet, 2 normal, 3 loud.
+#ifndef SOUNDS
+#define SOUNDS 2
+#endif
 // Messages (ntfy): "" leaves them off. A long random topic acts as a password on a shared server.
 #ifndef NTFY_SERVER
 #define NTFY_SERVER ""  // e.g. "https://ntfy.sh" or your own

@@ -89,8 +89,8 @@ summary { font-weight: 600; cursor: pointer; }
 </section>
 
 <section>
-<h2>Reminders</h2>
-<p class="note">At the time, your pal says it in a bubble and it shows under the clock, until you tap down by your pal (or for half an hour).</p>
+<h2>Reminders and alarms</h2>
+<p class="note">At the time, your pal says it in a bubble and it shows under the clock, until you tap down by your pal (or for half an hour). An alarm rings, louder as it goes on: tap the screen to snooze it for 9 minutes, hold it to turn it off.</p>
 <div id="rem"></div>
 <button type="button" id="remAdd">Add a reminder</button>
 </section>
@@ -113,6 +113,8 @@ summary { font-weight: 600; cursor: pointer; }
 <div class="row" id="mix"><div><label for="es">Spanish</label><select id="es"><option value="0">Never</option><option value="1">Mexican holidays</option><option value="2">Sometimes</option><option value="3">Often</option></select></div>
 <div><label for="hi">Hindi</label><select id="hi"><option value="0">Never</option><option value="1">Indian holidays</option><option value="2">Sometimes</option><option value="3">Often</option></select></div></div>
 <p class="note" id="mixnote">Either one comes up more on its own holidays (when that holiday group is on, below).</p>
+<div id="soundRow"><label for="sound">Sounds (with a speaker plugged in; only reminders and alarms at night)</label>
+<select id="sound"><option value="0">Off</option><option value="1">Quiet</option><option value="2">Normal</option><option value="3">Loud</option></select></div>
 <div class="check"><input id="friends" type="checkbox"><label for="friends" style="margin:0;color:var(--text)">Friends drop by</label></div>
 <div class="check"><input id="crave" type="checkbox"><label for="crave" style="margin:0;color:var(--text)">Cravings (now and then a pal wants a certain dish or drink)</label></div>
 </section>
@@ -231,7 +233,7 @@ function fill() {
   $("#rem").textContent = "";
   for (const r of st.rem) addRem(r);
   $("#wake").value = hhmm(st.wake); $("#bed").value = hhmm(st.bed);
-  for (const k of ["night", "bright", "glow", "scene", "talk", "es", "hi"]) $("#" + k).value = String(st[k]);
+  for (const k of ["night", "bright", "glow", "sound", "scene", "talk", "es", "hi"]) $("#" + k).value = String(st[k]);
   if (st.lightSensor === false) $("#bright").options[0].text = "Normal";  // a board without a light sensor
   showMix();
   $("#friends").checked = st.friends;
@@ -244,7 +246,7 @@ function fill() {
   $("#otaAuto").checked = st.otaAuto !== false; $("#otaAutoRow").style.display = st.otaOn ? "" : "none";
   $("#otaLink").hidden = !st.otaLink; $("#otaLink").href = st.otaLink || "#";
   if (st.desktop) {  // the desktop app: no Wi-Fi to set up; it doesn't update itself, but can say when a new version is out
-    $("#wifiSec").style.display = "none"; $("#flipRow").style.display = $("#glowRow").style.display = "none";
+    $("#wifiSec").style.display = "none"; $("#flipRow").style.display = $("#soundRow").style.display = $("#glowRow").style.display = "none";
     if (!st.otaOn) $("#otaBox").style.display = "none";
     for (const id of ["otaUrl", "otaTok"]) for (const el of [$("#" + id), $(`label[for=${id}]`)]) el.style.display = "none";
     $("label[for=otaAuto]").textContent = "Tell me when a new version is out (checks once a day)";
@@ -266,12 +268,14 @@ function addRem(r) {
   days.value = String(r.days ?? 127);
   const date = document.createElement("input"); date.type = "date"; date.value = r.date || "";
   const text = document.createElement("input"); text.maxLength = 32; text.placeholder = "Take a break"; text.value = r.text || "";
+  const ring = document.createElement("input"); ring.type = "checkbox"; ring.checked = !!r.ring;
+  const ringRow = document.createElement("label"); ringRow.className = "check"; ringRow.style.color = "var(--text)"; ringRow.append(ring, "Ring like an alarm");
   const del = document.createElement("button"); del.type = "button"; del.textContent = "Remove"; del.onclick = () => { d.remove(); remButton(); };
   const showDate = () => { date.hidden = days.value !== "0"; };
   days.onchange = showDate; showDate();
   const row = document.createElement("div"); row.className = "row"; row.append(t, days, date);
-  d.append(row, text, del);
-  d.get = () => ({ t: t.value, days: Number(days.value), date: date.value, text: text.value.trim() });
+  d.append(row, text, ringRow, del);
+  d.get = () => ({ t: t.value, days: Number(days.value), date: date.value, text: text.value.trim(), ring: ring.checked });
   box.append(d);
   remButton();
 }
@@ -295,7 +299,7 @@ async function save() {
   const body = {
     name: $("#name").value.trim(), nicks: $("#nicks").value.trim(), since: $("#since").value, cd: $("#cd").value, cdName: $("#cdName").value.trim(),
     bday: bm && bd ? String(bm).padStart(2, "0") + "-" + String(bd).padStart(2, "0") : "",
-    fahr: $("#fahr").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked, flip: $("#flip").checked, glow: Number($("#glow").value), glowHol: $("#glowHol").checked,
+    fahr: $("#fahr").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked, flip: $("#flip").checked, glow: Number($("#glow").value), glowHol: $("#glowHol").checked, sound: Number($("#sound").value),
     night: Number($("#night").value), bright: Number($("#bright").value), scene: Number($("#scene").value), talk: Number($("#talk").value),
     es: Number($("#es").value), hi: Number($("#hi").value),
     hol: ($("#h1").checked ? 1 : 0) | ($("#h2").checked ? 2 : 0) | ($("#h4").checked ? 4 : 0),

@@ -23,6 +23,7 @@ void openUrl(const char *url);     // in the browser
 std::string prefsPath();           // "" keeps settings in memory only
 void notify(const char *title, const char *text);  // a message came in (UTF-8)
 void heartSent(bool ok);
+void ring();                       // the chime alone: a reminder, an alarm
 void popup(const char *title, const char *text);  // a system notification, no sound
 bool isHeadless();                                // a scripted run: no window, no network checks
 }  // namespace host

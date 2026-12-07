@@ -1032,6 +1032,8 @@ void host::notify(const char *title, const char *text) {
   if (!windowInFront()) desktopNotify(title, text);
 }
 
+void host::ring() { chime(0); }
+
 void host::popup(const char *title, const char *text) { desktopNotify(title, text); }
 
 bool host::isHeadless() { return headless; }
