@@ -79,6 +79,8 @@ summary { font-weight: 600; cursor: pointer; }
 <select id="city"></select>
 <label>Temperature</label>
 <select id="fahr"><option value="1">Fahrenheit</option><option value="0">Celsius</option></select>
+<label for="h24">Clock</label>
+<select id="h24"><option value="0">12-hour (6:30 PM)</option><option value="1">24-hour (18:30)</option></select>
 <p class="note" id="tzline"></p>
 </section>
 
@@ -198,7 +200,7 @@ function fill() {
   $("#bm").value = m; $("#bd").value = d;
   $("#since").value = st.since; $("#cd").value = st.cd; $("#cdName").value = st.cdName;
   $("#where").textContent = st.place ? "Weather for " + st.place + "." : (st.lat ? "Weather for " + st.lat + ", " + st.lon + "." : "No city yet, so no weather.");
-  $("#fahr").value = st.fahr ? "1" : "0";
+  $("#fahr").value = st.fahr ? "1" : "0"; $("#h24").value = st.h24 ? "1" : "0";
   const city = $("#city"); city.textContent = "";
   for (const [v, t] of [["", "Automatic (the nearest one to your city)"], ...st.cities.map(c => [c, c])]) {
     const o = document.createElement("option"); o.value = v; o.textContent = t; city.append(o);
@@ -307,7 +309,7 @@ async function save() {
   const body = {
     name: $("#name").value.trim(), nicks: $("#nicks").value.trim(), since: $("#since").value, cd: $("#cd").value, cdName: $("#cdName").value.trim(),
     bday: bm && bd ? String(bm).padStart(2, "0") + "-" + String(bd).padStart(2, "0") : "",
-    fahr: $("#fahr").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked, flip: $("#flip").checked, glow: Number($("#glow").value), glowHol: $("#glowHol").checked, sound: Number($("#sound").value), speaker: $("#speaker").checked,
+    fahr: $("#fahr").value === "1", h24: $("#h24").value === "1", city: $("#city").value, friends: $("#friends").checked, crave: $("#crave").checked, flip: $("#flip").checked, glow: Number($("#glow").value), glowHol: $("#glowHol").checked, sound: Number($("#sound").value), speaker: $("#speaker").checked,
     night: Number($("#night").value), bright: Number($("#bright").value), scene: Number($("#scene").value), talk: Number($("#talk").value),
     es: Number($("#es").value), hi: Number($("#hi").value),
     hol: ($("#h1").checked ? 1 : 0) | ($("#h2").checked ? 2 : 0) | ($("#h4").checked ? 4 : 0),

@@ -93,6 +93,7 @@ void buildState(JsonDocument &d) {
   d["tz"] = cfg.tz;
   d["tzName"] = cfg.tzName;
   d["fahr"] = cfg.fahrenheit;
+  d["h24"] = cfg.h24;
   d["city"] = cfg.city;
   JsonArray cities = d["cities"].to<JsonArray>();  // the skylines there are
   cities.add("Las Vegas");
@@ -237,6 +238,7 @@ const char *applySave(JsonDocument &in) {
   if (in["crave"].is<bool>()) cfg.cravings = in["crave"];
   if (in["flip"].is<bool>()) cfg.flip = in["flip"];
   if (in["glow"].is<int>()) cfg.glow = constrain(in["glow"].as<int>(), 0, GL_COUNT - 1);
+  if (in["h24"].is<bool>()) cfg.h24 = in["h24"];
   if (in["speaker"].is<bool>()) cfg.speaker = in["speaker"];
   if (in["sound"].is<int>()) cfg.sound = constrain(in["sound"].as<int>(), 0, SND_COUNT - 1);
   if (in["glowHol"].is<bool>()) cfg.glowHol = in["glowHol"];

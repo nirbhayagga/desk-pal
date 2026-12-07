@@ -30,6 +30,7 @@ struct Settings {
   // Where she is: weather, sunrise and sunset, and the clock's time zone (POSIX form).
   char lat[12] = "", lon[12] = "", place[32] = "", tz[64] = "", tzName[40] = "";  // tzName: "America/Los_Angeles"
   bool fahrenheit = true;
+  bool h24 = false;       // 18:30, not 6:30 PM
   char city[24] = "";     // the skyline: "" the nearest to the place, or a city's name (defaults.h SKYLINE_CITY)
   uint8_t holidays = 0;   // HolidayGroup bits
   // Messages (ntfy) and updates; "" turns them off. ntfyOn pauses messages without forgetting them.

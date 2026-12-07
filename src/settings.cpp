@@ -73,6 +73,7 @@ void settingsLoad() {
   getStr(p, "place", cfg.place, sizeof cfg.place, PLACE_NAME);
   getStr(p, "tz", cfg.tz, sizeof cfg.tz, TZ_POSIX);
   getStr(p, "tzName", cfg.tzName, sizeof cfg.tzName, "");
+  cfg.h24 = getNum(p, "h24", USE_24_HOUR);
   cfg.fahrenheit = getNum(p, "fahr", USE_FAHRENHEIT);
   cfg.holidays = getNum(p, "hol", HOLIDAYS_DEFAULT);
   getStr(p, "ntfySrv", cfg.ntfyServer, sizeof cfg.ntfyServer, NTFY_SERVER);
@@ -117,6 +118,7 @@ void settingsSave() {
   putStr(p, "place", cfg.place, PLACE_NAME);
   putStr(p, "tz", cfg.tz, TZ_POSIX);
   putStr(p, "tzName", cfg.tzName, "");
+  putNum(p, "h24", cfg.h24, USE_24_HOUR);
   putNum(p, "fahr", cfg.fahrenheit, USE_FAHRENHEIT);
   putNum(p, "hol", cfg.holidays, HOLIDAYS_DEFAULT);
   putStr(p, "ntfySrv", cfg.ntfyServer, NTFY_SERVER);

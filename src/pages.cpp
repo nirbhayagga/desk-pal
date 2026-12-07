@@ -103,7 +103,8 @@ int stepperRows() {
 
 void fmtMinute(int m, char *buf, size_t n) {
   const int h = m / 60 % 24, h12 = h % 12 ? h % 12 : 12;
-  snprintf(buf, n, "%d:%02d %s", h12, m % 60, h < 12 ? "AM" : "PM");
+  if (cfg.h24) snprintf(buf, n, "%02d:%02d", h, m % 60);
+  else snprintf(buf, n, "%d:%02d %s", h12, m % 60, h < 12 ? "AM" : "PM");
 }
 
 int daysIn(int year, int mon) {
@@ -666,8 +667,9 @@ void drawLetter(int y0) {
     const time_t when = messages::head(msgNo).time;
     tm lt;
     localtime_r(&when, &lt);
-    snprintf(date, sizeof date, "%s %d, %d, %d:%02d %s", MONTH_NAMES[lt.tm_mon], lt.tm_mday, lt.tm_year + 1900,
-             lt.tm_hour % 12 ? lt.tm_hour % 12 : 12, lt.tm_min, lt.tm_hour < 12 ? "AM" : "PM");
+    char at[12];
+    fmtMinute(lt.tm_hour * 60 + lt.tm_min, at, sizeof at);
+    snprintf(date, sizeof date, "%s %d, %d, %s", MONTH_NAMES[lt.tm_mon], lt.tm_mday, lt.tm_year + 1900, at);
   } else if (!strcmp(letters::date(letterNo), letters::FIRST_DAY)) {
     snprintf(date, sizeof date, "Day one");
   } else {

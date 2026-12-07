@@ -591,6 +591,12 @@ static uint8_t dayLevel() {
 
 // ---- What the screen says ----
 
+static const char *clockText(const tm &t, char (&hm)[6]) {  // "6:30" (AM or PM goes beside it) or "18:30"
+  if (cfg.h24) snprintf(hm, sizeof hm, "%02d:%02d", t.tm_hour % 24, t.tm_min % 60);
+  else snprintf(hm, sizeof hm, "%d:%02d", (t.tm_hour + 11) % 12 + 1, t.tm_min % 60);
+  return hm;
+}
+
 static bool newYearsEve(const tm &t) {  // stays up past bedtime for midnight
   return (t.tm_mon == 11 && t.tm_mday == 31 && t.tm_hour >= 22) || (t.tm_mon == 0 && t.tm_mday == 1 && t.tm_hour == 0 && t.tm_min < 30);
 }
@@ -673,7 +679,8 @@ static void updateLine2(const tm &t, uint32_t now, bool force) {
       goto shown;
     }
     if (alarmAgain) {
-      snprintf(sn, sizeof sn, "Snooze to %d:%02d. Tap: off", (snoozeTo.tm_hour + 11) % 12 + 1, snoozeTo.tm_min);
+      char hm[6];
+      snprintf(sn, sizeof sn, "Snooze to %s. Tap: off", clockText(snoozeTo, hm));
       items[n] = sn;
       colors[n++] = C_ALERT;
       goto shown;
@@ -1056,15 +1063,13 @@ static void drawClock(int y0, const tm &t, bool known) {
     outlinedText(canvas, n, (SCREEN_W - canvas.textWidth(n) + 7) / 2, CLOCK_Y - y0, 7, C_YELLOW);
     return;
   }
-  int h = t.tm_hour % 12;
-  if (h == 0) h = 12;
   char hm[6];
-  snprintf(hm, sizeof hm, "%d:%02d", h, t.tm_min);
+  clockText(t, hm);
   const int w = canvas.textWidth(hm) - 7;  // the font leaves a blank column after each letter
   canvas.setTextSize(2);
-  const int x = (SCREEN_W - w - 4 - canvas.textWidth("AM")) / 2;
+  const int x = (SCREEN_W - w - (cfg.h24 ? 0 : 4 + canvas.textWidth("AM"))) / 2;
   outlinedText(canvas, hm, x, CLOCK_Y - y0, 7, C_TEXT);
-  outlinedText(canvas, t.tm_hour < 12 ? "AM" : "PM", x + w + 4, CLOCK_Y + 40 - y0, 2, C_DIM);
+  if (!cfg.h24) outlinedText(canvas, t.tm_hour < 12 ? "AM" : "PM", x + w + 4, CLOCK_Y + 40 - y0, 2, C_DIM);
 }
 
 static void drawCounter(const Canvas &cv, int y0, const tm &t) {
@@ -1210,15 +1215,14 @@ static void drawBand(uint32_t now) {
 static void drawClockOnly(const tm &t) {
   tft.fillScreen(TFT_BLACK);
   bandFull = true;
-  int h = t.tm_hour % 12;
-  if (h == 0) h = 12;
   char hm[6];
-  snprintf(hm, sizeof hm, "%d:%02d", h, t.tm_min);
+  clockText(t, hm);
   tft.setTextSize(7);
   const int w = tft.textWidth(hm) - 7;
   tft.setTextColor(rgb(150, 120, 190), TFT_BLACK);
   tft.setCursor((SCREEN_W - w) / 2, 84);
   tft.print(hm);
+  if (cfg.h24) return;
   tft.setTextSize(2);
   tft.setTextColor(rgb(90, 70, 120), TFT_BLACK);
   const char *ap = t.tm_hour < 12 ? "AM" : "PM";
@@ -1240,8 +1244,10 @@ static void drawClockOnly(const tm &t) {
 //   sky 0..4                   a banner plane, a blimp, balloons, a shooting star; 4 drones on/off
 //   room 0..4 / room auto      outside, living room, bedroom, dining room, game room (walks there; never saved)
 //   reset settings             Settings and pets (names, outfits, who lives here) back to this build's defaults; the card unthanked, no jackpots
+//   reset wifi                 forgets every network and restarts, as when she first gets it
 //   reset letters              every letter unread again (testing opens them)
 //   sphere 3  / sphere -1      hold one Sphere picture (theme.h SphereImg) / take turns again
+//   h24                        the 24-hour clock, or back (like flip)
 //   flip                       the picture upside down, or back (not saved until the settings are)
 //   sound 1..8, volume 0..3    plays one (sound.h Kind); how loud (settings.h SoundMode)
 //   glow 0..5                  the light on the back (settings.h GlowMode; not saved until the settings are)
@@ -1395,6 +1401,9 @@ static void runCommand(char *cmd, uint32_t now) {
     sound::play((sound::Kind)constrain(a, 0, sound::COUNT - 1));
   } else if (sscanf(cmd, "glow %d", &a) == 1) {
     cfg.glow = constrain(a, 0, GL_COUNT - 1);
+  } else if (!strcmp(cmd, "h24")) {  // the 24-hour clock, or back
+    cfg.h24 = !cfg.h24;
+    lastMin = -1;
   } else if (!strcmp(cmd, "flip")) {
     cfg.flip = !cfg.flip;
     Serial.printf("flip: %s\n", cfg.flip ? "upside down" : "right way up");
@@ -1458,6 +1467,8 @@ static void runCommand(char *cmd, uint32_t now) {
     pageTourReset();  // the tour comes back after the welcome letter
   } else if (!strcmp(cmd, "tour")) {
     pageStartTour(now);
+  } else if (!strcmp(cmd, "reset wifi")) {  // and restarts
+    resetWifiAndRestart();
   } else if (!strcmp(cmd, "reset settings")) {
     settingsReset();
     petReset(now);

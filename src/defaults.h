@@ -61,6 +61,9 @@
 #ifndef USE_FAHRENHEIT
 #define USE_FAHRENHEIT 1
 #endif
+#ifndef USE_24_HOUR
+#define USE_24_HOUR 0  // 1: 18:30 instead of 6:30 PM
+#endif
 #ifndef SLEEP_HOUR
 #define SLEEP_HOUR 23
 #endif
