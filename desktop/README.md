@@ -136,9 +136,10 @@ own); an empty one turns the check off.
 
 `-DDESK_PERSONAL=ON` builds with what the board's personal build uses: `src/secrets.h`,
 `src/mine/`, your pets (`tools/mine/`) and your letters (`letters/letters.txt`). The update
-server's address, token and key are left out, and it never checks for new versions, since a public
-release would replace your pals and letters with the public ones. Give it to your own people only,
-and send them a new build when the letters change. Use a build folder of its own:
+server's address, token and key are left out, and so is the house code (type it in, in Settings).
+It never checks for new versions, since a public release would replace your pals and letters with
+the public ones. Give it to your own people only, and send them a new build when the letters
+change. Use a build folder of its own:
 
 ```sh
 cmake -S desktop -B build/personal -DDESK_PERSONAL=ON -DCMAKE_BUILD_TYPE=Release

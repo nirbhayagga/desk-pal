@@ -47,6 +47,7 @@ def personal_files(out: Path, personal: bool):
     text += "\n// Added by desktop/stage.py: the desktop app doesn't install board updates, so it carries none of this.\n"
     text += "".join(f'#undef {k}\n#define {k} ""\n' for k in UPDATES)
     text += "#undef BOARD_E32\n#define BOARD_E32 0  // the computer has the original board's parts\n"
+    text += "#undef HOUSE_CODE  // typed in on the computer, so a board always has it longer and its settings win (src/house.cpp)\n"
     put(out / "secrets.h", text.encode())
     if mine.is_dir():
         for f in sorted(mine.rglob("*")):
