@@ -79,6 +79,10 @@ Settings are kept in `settings.bin` in the app's folder (`%APPDATA%\Desk Pal\Des
 Started from a terminal, the app reads the board's serial commands from it (`where`,
 `time 2026-12-25 08:00:00`, `msg Title|text`, `room 2`, `city 7`...), and its log goes there.
 
+With a house code (Settings, **More than one Desk Pal**), the app shares a house with Desk Pals on the
+same network: the pal can walk from a board to your computer and back ([how](../README.md#more-than-one-in-a-house)).
+The first time, the computer may ask whether to let it through the firewall.
+
 ## Building it
 
 It needs CMake 3.20 or later, a C++17 compiler (GCC or Clang; on Windows, MSYS2), Python 3,
@@ -138,6 +142,7 @@ The script is serial commands, one a line, plus:
 | Line | Does |
 | --- | --- |
 | `wait MS` | runs that long (on a clock of its own: a script runs as fast as it can) |
+| `real MS [SPEED]` | the same at the real clock's pace, or SPEED times that, for two copies that talk (`DESK_HOUSE_PORTS` in `houseudp_desk.cpp`) |
 | `shot FILE.png [ZOOM]` | saves the screen |
 | `frames PREFIX N MS [ZOOM]` | N screenshots MS apart, `PREFIX-000.png` on (for a GIF) |
 | `touch X Y` / `release` | the finger down at a point, and up |
@@ -155,4 +160,4 @@ with the library's drawing and font code so the pixels match), `XPT2046_Touchscr
 `Preferences` (a file), `WebServer` (the settings page, on this computer only), `HTTPClient`
 (the computer's `curl`, for weather and messages), and the clock and time zones
 (`shim/force.h`). `net_desk.cpp` and `netbg_desk.cpp` stand in for the Wi-Fi and background
-network modules; `net_desk.cpp` also has the new-version check. Firmware code that differs on the desktop is marked `#ifdef DESKTOP`.
+network modules, and `houseudp_desk.cpp` for the link between screens; `net_desk.cpp` also has the new-version check. Firmware code that differs on the desktop is marked `#ifdef DESKTOP`.

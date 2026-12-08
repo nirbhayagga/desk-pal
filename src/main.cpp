@@ -19,6 +19,7 @@
 #include "art.h"
 #include "draw.h"
 #include "friends.h"
+#include "house.h"
 #include "letters.h"
 #include "messages.h"
 #include "netbg.h"
@@ -94,6 +95,12 @@ static bool alarmOn = false, alarmTouch = false;
 static uint32_t alarmFrom = 0, alarmRing = 0, alarmAgain = 0, snoozedAt = 0;  // alarmAgain: snoozing until then (0: not)
 static const uint32_t SNOOZE_MS = 9 * 60000UL;
 static tm snoozeTo;  // the time it rings again, to show
+static int stoppedMin = -1;  // the other board stopped the alarm for this minute before it rang here
+static uint32_t stoppedAt = 0;
+static bool stoppedSnooze = false;
+static char note[48] = "";   // appNote
+static uint32_t noteUntil = 0;
+static uint32_t touchedAt = 0;
 static int roomHeld = -1;  // a room she sent it to (a double-tap at the edge), until roomHeldUntil or bedtime
 static uint32_t roomHeldUntil = 0;
 
@@ -519,7 +526,7 @@ static void gotMessage(const netbg::Incoming &in, uint32_t now, bool night) {
   topDirty = true;
   if (pendingLetter >= 0) {
     pendingLetter = PENDING_MSG;  // already carrying a letter: the message comes first, the letter after
-  } else if (!night && page != PG_LETTER) {
+  } else if (!night && page != PG_LETTER && !petAway()) {  // next door: it's brought once the pal is back
     pendingLetter = PENDING_MSG;
     petDeliver(now);
   }
@@ -648,10 +655,10 @@ static void updateLine2(const tm &t, uint32_t now, bool force) {
   static int idx = 0;
   if (!force && (int32_t)(now - next) < 0) return;
   next = now + 7000;
-  const char *items[12];
-  uint16_t colors[12];
+  const char *items[14];
+  uint16_t colors[14];
   int n = 0;
-  char cd[48], ny[40], al[3][40], hf[40], nm[40], sn[40];
+  char cd[48], ny[40], al[3][40], hf[40], nm[40], sn[40], nd[48], nc[48];
   if (lastMinuteOfYear(t)) {
     snprintf(ny, sizeof ny, "New Year in %d seconds!", 60 - t.tm_sec);
     items[n] = ny;
@@ -684,6 +691,19 @@ static void updateLine2(const tm &t, uint32_t now, bool force) {
       items[n] = sn;
       colors[n++] = C_ALERT;
       goto shown;
+    }
+    if (note[0] && (int32_t)(now - noteUntil) < 0) {
+      items[n] = note;
+      colors[n++] = C_YELLOW;
+      goto shown;
+    }
+    note[0] = 0;
+    if (house::palAway(nd, sizeof nd)) {
+      items[n] = nd;
+      colors[n++] = C_PINK;
+      snprintf(nc, sizeof nc, "Tap to call %s", petName(petSkin()));
+      items[n] = nc;
+      colors[n++] = C_TEXT;
     }
     if (theme.greeting[0]) {
       items[n] = theme.greeting;
@@ -725,7 +745,7 @@ static float moonPhase(time_t now) {
 }
 
 // Where the pet is: the Room setting, or by the time of day and the weather.
-static Room chooseRoom(const tm &t, int minute, Wx k) {
+static Room chooseRoomAlone(const tm &t, int minute, Wx k) {
   if (roomTest >= 0) return (Room)roomTest;
   const bool bedtime = !newYearsEve(t) && (inNight(minute) || inNight((minute + 30) % 1440));
   if (roomHeld >= 0) {
@@ -756,8 +776,24 @@ static Room chooseRoom(const tm &t, int minute, Wx k) {
   return ROOM_LIVING;
 }
 
+static bool roomFixed() { return roomTest >= 0 || roomHeld >= 0 || (cfg.scene != SC_AUTO && cfg.scene != SC_SHUFFLE); }
+
+// The same, but the screens of one house (house.h) show different rooms.
+static Room chooseRoom(const tm &t, int minute, Wx k) {
+  const Room r = chooseRoomAlone(t, minute, k);
+  if (roomFixed() || !(house::roomsTaken() >> r & 1) || (cfg.housePals == house::PALS_EACH && r == ROOM_BEDROOM)) return r;  // one each: both sleep in a bed
+  for (const Room o : {ROOM_LIVING, ROOM_GAME, ROOM_OUTSIDE, ROOM_DINING})
+    if (o != r && !(house::roomsTaken() >> o & 1)) return o;
+  return r;
+}
+
 // Lunch or dinner when it gets to the dining room: what it's craving if that's a dish, else any dish.
 static void serveMeal(uint32_t now);
+
+static void tellAlarm(bool snooze) {  // the other board's rings too
+  const uint8_t d[3] = {snooze, (uint8_t)alarmRem.minute, (uint8_t)(alarmRem.minute >> 8)};
+  if (cfg.houseAlarm) house::tell(house::EV_ALARM, d, sizeof d);
+}
 
 // A tap on the band that isn't the food. Two in a row on the same spot: the pet walks there, or,
 // near either edge, out that side to the next room (for half an hour, then the setting again).
@@ -766,15 +802,22 @@ static void bandTap(int x, int y, uint32_t now) {
   static int lastX = -100;
   pageTourEvent(TE_PET, now);
   friendsTap(x, y, now);
+  const bool forThat = remOn || (alarmAgain && now - snoozedAt > 20000);
   if (remOn) {  // got it
     remOn = false;
     petSay("Got it!", now, 3000);
     topDirty = true;
+    if (cfg.houseAlarm) house::tell(house::EV_SEEN, nullptr, 0);
   }
   if (alarmAgain && now - snoozedAt > 20000) {  // up already: not with the tap that snoozed it
     alarmAgain = 0;
+    tellAlarm(false);
     petSay("Alarm's off!", now, 3000);
     lastMin = -1;
+  }
+  if (petAway()) {  // nobody's in: it's called over from the other board
+    if (!forThat) house::palTap(now);
+    return;
   }
   const bool onPet = x >= petX() - 4 && x < petX() + 68;
   if (now - lastAt > 450 || abs(x - lastX) > 40 || onPet) {
@@ -787,7 +830,16 @@ static void bandTap(int x, int y, uint32_t now) {
     petWalkTo(x - 32, now);
     return;
   }
-  const int o = roomOrder(roomNext >= 0 ? (Room)roomNext : room) + (x < 30 ? -1 : 1);
+  if (house::palEdge(x < 30 ? -1 : 1, now)) return;  // that's the way to the other board
+  int o = roomOrder(roomNext >= 0 ? (Room)roomNext : room) + (x < 30 ? -1 : 1);
+  if (house::rooms()) {  // only this way on through the rooms, so around and around, past the ones on the other screens
+    auto taken = [](int k) {
+      for (int r = 0; r < ROOM_COUNT; r++)
+        if (roomOrder((Room)r) == k) return (bool)(house::rooms() >> r & 1);
+      return true;
+    };
+    for (int i = 0; i < ROOM_COUNT && taken(o); i++) o = (o + (x < 30 ? -1 : 1) + ROOM_COUNT) % ROOM_COUNT;
+  }
   if (o < 0 || o >= ROOM_COUNT) {  // no door that way: it just goes over to look
     petWalkTo(x < 30 ? 0 : SCREEN_W, now);
     return;
@@ -823,7 +875,8 @@ static void alarmStart(uint32_t now) {
   lastMin = -1;
 }
 
-static void alarmEnd(bool snooze, uint32_t now) {
+static void alarmEnd(bool snooze, uint32_t now, bool tell = true) {
+  if (tell) tellAlarm(snooze);
   sound::stop();
   alarmOn = remOn = false;
   snoozedAt = now;
@@ -833,6 +886,59 @@ static void alarmEnd(bool snooze, uint32_t now) {
   petSay(snooze ? "Nine more minutes..." : "Good job!", now, 4000);
   lastMin = -1;
   topDirty = true;
+}
+
+// ---- The other board of a house (house.h) ----
+
+void appNote(const char *s, uint32_t ms) {
+  snprintf(note, sizeof note, "%s", s);
+  noteUntil = millis() + ms;
+  tm t;
+  if (clockKnown() && getLocalTime(&t, 0)) updateLine2(t, millis(), true);
+}
+
+bool appBusy() { return page != PG_NONE || remOn || alarmOn || pendingLetter >= 0 || screenOff || dark; }
+
+void appLetterDown() {
+  if (pendingLetter < 0) return;
+  petHoldLetter(false);
+  pendingLetter = -1;
+}
+
+void appPalMoved() { lastMin = -1; }
+
+void appHouseAlarm(bool snooze, int minute, uint32_t now) {
+  if (alarmOn) {
+    alarmEnd(snooze, now, false);
+  } else if (alarmAgain) {
+    if (snooze) return;  // snoozed on both at once
+    alarmAgain = 0;
+    lastMin = -1;
+  } else {  // its clock is a little ahead: not here either, then
+    stoppedMin = minute;
+    stoppedAt = now;
+    stoppedSnooze = snooze;
+  }
+}
+
+void appHouseSeen() {
+  if (!remOn || alarmOn) return;
+  remOn = false;
+  topDirty = true;
+  lastMin = -1;
+}
+
+void appHouseScreen(bool off, uint32_t now) {
+  if (alarmOn || page != PG_NONE) return;
+  screenOff = off;
+  if (!off) brightUntil = now + 60000;
+}
+
+static void userScreen(bool off) {  // she turned it off or on
+  if (off == screenOff) return;
+  screenOff = off;
+  const uint8_t d = off;
+  if (cfg.houseOff) house::tell(house::EV_SCREEN, &d, 1);
 }
 
 // The bowl and the can in the corner: food and a drink by turns (a dish at the table in the dining room).
@@ -877,7 +983,7 @@ static void minuteTick(const tm &t, uint32_t now) {
     roomSet = true;
   } else if (roomNext >= 0) {
     roomNext = r;  // still on its way out
-  } else if (r != room) {
+  } else if (r != room && !petLeaving()) {  // leaving: to the other board, so the room waits
     if (!screenOff && !clockOnly && petLeave(roomOrder(r) > roomOrder(room), now)) {
       roomNext = r;
       roomLeftAt = now;
@@ -956,38 +1062,49 @@ static void minuteTick(const tm &t, uint32_t now) {
       if (cfg.talk && random(2)) petSay(talkLine(TK_FOUNTAIN), now, 4000, 1500);
     }
     if (fresh && reminders::due(t, remNow)) {
-      if (remNow.ring) alarmRem = remNow, alarmStart(now);
-      else showReminder(now);
+      house::reminderFired();
+      if (!remNow.ring) {
+        showReminder(now);
+      } else {
+        alarmRem = remNow;
+        if (stoppedMin == remNow.minute && now - stoppedAt < 90000) {  // on the other board, already
+          stoppedMin = -1;
+          if (stoppedSnooze) alarmEnd(true, now, false);
+        } else {
+          alarmStart(now);
+        }
+      }
     }
     // Updates: once a night, at a minute after 3 AM that's this board's own. (The desktop app
     // keeps its own daily check: desktop/net_desk.cpp.)
 #ifndef DESKTOP
     if (minute == 180 + (int)(ESP.getEfuseMac() % 60) && net::online() && ota::enabled() && cfg.otaAuto) runOta(true);
 #endif
-    if (t.tm_min == 0 && sodaTime(t)) petSoda(now);
+    if (t.tm_min == 0 && sodaTime(t) && !petAway()) petSoda(now);
     if (t.tm_mon == 0 && t.tm_mday == 1 && minute == 0) {  // midnight on New Year's
       static const char *const NY[] = {"Happy New Year!", "Woohoo!", "Best year yet!", "Cheers!", "Love you!"};
       petCelebrate(now);
-      if (cfg.friends) friendsParty(now, 60000, NY, 5);
+      if (cfg.friends && !petAway()) friendsParty(now, 60000, NY, 5);
       else if (cfg.talk) petSay("Happy New Year!", now);
     }
     if (t.tm_min == 0) saveClock();  // a starting point for setting the clock after a power cut
   }
 
-  friendsAllow(cfg.friends && !night && page != PG_CARD, theme.holiday, now);
+  friendsAllow(cfg.friends && !night && page != PG_CARD && !petAway() && !petLeaving(), theme.holiday, now);
 
   // Her birthday or your anniversary: a card stays up until she taps it.
-  if (theme.special != SP_NONE && !night && !pageCardDone(dayNumber(t)) && (page == PG_NONE || page == PG_MENU)) {
+  const bool hold = house::holdLetters(now);  // it may have been seen on the other board
+  if (theme.special != SP_NONE && !night && !hold && !pageCardDone(dayNumber(t)) && (page == PG_NONE || page == PG_MENU)) {
     static const char *const BDAY[] = {"Happy birthday!", "Yay!", "Make a wish!", "Cake time!", "We love you!"};
     static const char *const ANNI[] = {"Happy anniversary!", "Love you two!", "Woohoo!", "So much love!", "Yay!"};
     pageOpenCard(now);
-    if (cfg.friends) friendsParty(now, 0, theme.special == SP_BIRTHDAY ? BDAY : ANNI, 5);
+    if (cfg.friends && !petAway()) friendsParty(now, 0, theme.special == SP_BIRTHDAY ? BDAY : ANNI, 5);
     else petCelebrate(now);
   }
 
   // A letter that's arrived: the pet brings it in and holds it until she taps it.
   if (!night && heartWaiting) showHeart(now);
-  if (!night && pendingLetter < 0 && page != PG_LETTER) {
+  if (!night && pendingLetter < 0 && page != PG_LETTER && !hold && !petAway() && !petLeaving()) {
     const int w = letters::waiting(t, cfg.wake);
     if (messages::waiting() >= 0) {
       pendingLetter = PENDING_MSG;
@@ -1251,6 +1368,7 @@ static void drawClockOnly(const tm &t) {
 //   flip                       the picture upside down, or back (not saved until the settings are)
 //   sound 1..8, volume 0..3    plays one (sound.h Kind); how loud (settings.h SoundMode)
 //   glow 0..5                  the light on the back (settings.h GlowMode; not saved until the settings are)
+//   house / house call, go, test   the other board (house.h): its state / call the pal, send it over / check the lock
 //   light, net, perf           light sensor, Wi-Fi state, frame time and free memory
 //   pets / next                who lives here and who visits / switch to the next one that lives here
 //   pack / pack verify / bandcheck   the asset pack / decode every frame / compare the screen with the band
@@ -1399,6 +1517,10 @@ static void runCommand(char *cmd, uint32_t now) {
     Serial.println();
   } else if (sscanf(cmd, "sound %d", &a) == 1) {
     sound::play((sound::Kind)constrain(a, 0, sound::COUNT - 1));
+  } else if (!strcmp(cmd, "house")) {
+    house::debug("", now);
+  } else if (!strncmp(cmd, "house ", 6)) {
+    house::debug(cmd + 6, now);
   } else if (sscanf(cmd, "glow %d", &a) == 1) {
     cfg.glow = constrain(a, 0, GL_COUNT - 1);
   } else if (!strcmp(cmd, "h24")) {  // the 24-hour clock, or back
@@ -1465,6 +1587,7 @@ static void runCommand(char *cmd, uint32_t now) {
     letters::resetOpened();
     messages::clear();
     pageTourReset();  // the tour comes back after the welcome letter
+    house::lettersReset();
   } else if (!strcmp(cmd, "tour")) {
     pageStartTour(now);
   } else if (!strcmp(cmd, "reset wifi")) {  // and restarts
@@ -1473,6 +1596,7 @@ static void runCommand(char *cmd, uint32_t now) {
     settingsReset();
     petReset(now);
     reminders::set(nullptr, 0);
+    house::forget();
     remOn = alarmOn = false;
     alarmAgain = 0;
     lastMin = -1;
@@ -1599,6 +1723,7 @@ void setup() {
 
   net::begin();
   netbg::begin();
+  house::begin();
   if (!net::count()) pageOpen(PG_PHONE, millis());  // nothing saved yet: phone setup
   tft.fillScreen(C_BG);
   bandFull = true;
@@ -1643,7 +1768,7 @@ void loop() {
   if (bootIsDown && held > 10000) resetWifiAndRestart();
   if (!bootIsDown && bootWasDown) {
     if (alarmOn) alarmEnd(true, now);
-    else if (held < 1000) screenOff = !screenOff;
+    else if (held < 1000) userScreen(!screenOff);
     if (bootHint) touchSetupStart();
     bootHint = false;
   }
@@ -1667,7 +1792,7 @@ void loop() {
     if (alarmOn) {
       alarmTouch = true;  // this touch is for the alarm
     } else if (screenOff || dark) {
-      screenOff = false;
+      userScreen(false);
       swallow = true;  // this touch only wakes the screen
     } else if (page != PG_NONE && (ty < BAND_Y || pageFullScreen())) {
       pagePress(tx, ty, now);
@@ -1677,7 +1802,10 @@ void loop() {
   const bool released = !touching && wasTouching;
   wasTouching = touching;
   const bool tap = released && now - touchStart < 400;
-  if (touching) brightUntil = now + 60000;
+  if (touching) {
+    brightUntil = now + 60000;
+    touchedAt = now;
+  }
   if (alarmTouch) {
     if (alarmOn && touching && now - touchStart > 1500) alarmEnd(false, now);
     if (released) {
@@ -1707,7 +1835,7 @@ void loop() {
         foodTap(now);
       } else if (onClock) {
         if (now - lastTap < 450) {
-          screenOff = true;
+          userScreen(true);
           lastTap = 0;
         } else {
           lastTap = now;
@@ -1821,6 +1949,25 @@ void loop() {
   }
   petSetSleepy(night);
   sound::quiet(night);
+  {
+    house::Here h = {};
+    h.room = room;
+    h.dark = dark || screenOff;
+    h.night = night;
+    h.bedSoon = known && inNight((t.tm_hour * 60 + t.tm_min + 30) % 1440);
+    h.changing = roomNext >= 0;
+    h.busy = page != PG_NONE || remOn || alarmOn || pendingLetter >= 0;
+    h.fixed = roomFixed();
+    h.touched = touchedAt;
+    house::loop(h, now);
+    static uint32_t avoid = 0;
+    static bool away = false;
+    if (avoid != house::roomsTaken() || away != petAway()) {  // another room here, maybe; and line 2
+      avoid = house::roomsTaken();
+      away = petAway();
+      lastMin = -1;
+    }
+  }
 
   // Brightness: the setting (or the light sensor) by day; at night, what the Night setting says,
   // except for a minute after a touch.

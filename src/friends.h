@@ -12,6 +12,7 @@ void friendsHush();
 bool friendsTap(int x, int y, uint32_t now);  // a tap on one of them: it hops
 
 void friendsVisit(uint32_t now);  // someone drops by now
+bool friendsVisitFrom(int skin, int side, uint32_t now);  // the other board's pal (house.h), in from that side and back out of it
 // Everyone comes out. ms = 0 stays until friendsEnd. The lines take turns in speech bubbles.
 void friendsParty(uint32_t now, uint32_t ms, const char *const *lines, int nLines);
 void friendsEnd(uint32_t now);  // everyone waves and heads home

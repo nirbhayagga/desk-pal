@@ -2,6 +2,7 @@
 // one arrives on its day: the pet brings it and holds it until she taps the pet, and every
 // letter that has arrived stays in the inbox.
 #pragma once
+#include <stdint.h>
 #include <time.h>
 
 namespace letters {
@@ -19,6 +20,10 @@ int waiting(const tm &t, int wakeMinute);                   // the newest unopen
 bool opened(int i);
 bool firstDayDone();  // every first-day letter is opened (the tour waits for that)
 void markOpened(int i);
+int openedCount();  // for the other board of a house (house.h): what's been read, by id
+uint16_t openedId(int k);
+void addOpened(uint16_t id);  // then saveOpened
+void saveOpened();
 void resetOpened();  // every letter unread again (serial "reset letters", before wrapping the gift)
 
 }  // namespace letters

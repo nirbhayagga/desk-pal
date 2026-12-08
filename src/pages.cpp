@@ -273,19 +273,20 @@ int tourStep = 0;
 uint32_t tourNextAt = 0;  // a step she just did: on to the next one shortly
 bool tourDid = false;
 
+int tourState = -1;  // -1: not read yet
+
 bool tourDone() {
-  Preferences p;
-  p.begin("ui", true);
-  const bool d = p.getBool("tour", false);
-  p.end();
-  return d;
+  if (tourState < 0) {
+    Preferences p;
+    p.begin("ui", true);
+    tourState = p.getBool("tour", false);
+    p.end();
+  }
+  return tourState;
 }
 
 void tourFinish() {
-  Preferences p;
-  p.begin("ui", false);
-  p.putBool("tour", true);
-  p.end();
+  pageTourSeen();
   pageClose();
 }
 
@@ -351,7 +352,19 @@ void pageTourBand(uint32_t now) {
   canvas.drawLine(x + 7, y + 6, x, y + 13, C_OUTLINE);
 }
 
+bool pageTourDone() { return tourDone(); }
+
+void pageTourSeen() {
+  if (tourDone()) return;
+  tourState = 1;
+  Preferences p;
+  p.begin("ui", false);
+  p.putBool("tour", true);
+  p.end();
+}
+
 void pageTourReset() {
+  tourState = 0;
   Preferences p;
   p.begin("ui", false);
   p.remove("tour");
@@ -937,15 +950,17 @@ void keyTap(int x, int y, uint32_t now) {
   }
 }
 
+void cardDone(long day) {
+  cardDay = day;
+  Preferences p;
+  p.begin("cfg", false);
+  p.putLong("ack", cardDay);
+  p.end();
+}
+
 void cardTap(uint32_t now) {
   tm t;
-  if (getLocalTime(&t, 0)) {
-    cardDay = dayNumber(t);
-    Preferences p;
-    p.begin("cfg", false);
-    p.putLong("ack", cardDay);
-    p.end();
-  }
+  if (getLocalTime(&t, 0)) cardDone(dayNumber(t));
   friendsEnd(now);
   petCelebrate(now);
   if (cfg.talk) petSay("Love you!", now, 4000, 800);
@@ -1179,14 +1194,24 @@ void pageOpenMessage(int i, uint32_t now, bool fromInbox) {
 
 void pageOpenCard(uint32_t now) { pageOpen(PG_CARD, now); }
 
-bool pageCardDone(long day) {
+long pageCardDay() {
   if (cardDay < 0) {
     Preferences p;
     p.begin("cfg", true);
     cardDay = p.getLong("ack", 0);
     p.end();
   }
-  return cardDay == day;
+  return cardDay;
+}
+
+bool pageCardDone(long day) { return pageCardDay() == day; }
+
+void pageCardSeen(long day, uint32_t now) {
+  if (day <= pageCardDay()) return;
+  cardDone(day);
+  if (page != PG_CARD) return;
+  friendsEnd(now);
+  pageClose();
 }
 
 bool pageFullScreen() { return page == PG_LETTER; }

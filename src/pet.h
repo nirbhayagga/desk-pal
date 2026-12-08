@@ -33,6 +33,13 @@ void petEnterFrom(int side, uint32_t now);  // from the left (-1), the right (1)
 bool petLeave(bool right, uint32_t now);    // walks off that side, to the next room; false if it can't now
 bool petLeaving();              // walking out (until petEnterFrom, or something else to do)
 bool petOffstage();             // walked all the way out
+// Next door, on the other board of a house (house.h): it isn't drawn and does nothing here.
+void petSetAway(bool away);
+bool petAway();
+void petArrive(int side, const char *line, uint32_t now);  // back from there, from that side; says line (nullptr: hello)
+bool petWanted();               // she gave it something while it was away (once): it gets it when it arrives
+void petSetNextDoor(uint64_t friends, uint64_t out);  // bits: friends who are the others' to invite, and the pals that are out there
+uint64_t petNextDoor();
 void petSetGame(int x);         // where it plays games on screen (the middle), or -1 (only the game room)
 void petAct(int act, uint32_t now);  // plays one animation
 void petSetSkin(int skin, uint32_t now);  // switches pets and remembers it

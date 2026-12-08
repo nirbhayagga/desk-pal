@@ -23,6 +23,10 @@ void pageTourEvent(TourEvent e, uint32_t now);
 void pageTourBand(uint32_t now);
 void pageTourReset();  // shows it again after the welcome letter (serial "reset letters")
 bool pageCardDone(long day);  // she already tapped the card today
+long pageCardDay();           // the last day she tapped it
+void pageCardSeen(long day, uint32_t now);  // she tapped it on the other board (house.h)
+bool pageTourDone();
+void pageTourSeen();          // the same for the tour
 
 bool pageFullScreen();  // the band shows the page too
 bool pageBandDirty();   // a full-screen page changed since the band last drew it (clears the flag)

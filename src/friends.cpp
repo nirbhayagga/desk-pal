@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include "art.h"
 #include "draw.h"
+#include "house.h"
 #include "pet.h"
 #include "skins.h"
 #include "talk.h"
@@ -30,6 +31,7 @@ What what = NOTHING;
 int step = 0, activity = 0, nLines = 0, lineIdx = 0;
 uint32_t stepAt = 0, endAt = 0, nextVisit = 0, nextLine = 0, nextConfetti = 0;
 bool allowed = false, holiday = false;
+int doorSide = 0;  // the guest is the other board's pal, and that's where it lives: -1 left, 1 right
 const char *const *lines = nullptr;
 const char *pairA = "", *pairB = "";
 
@@ -68,13 +70,19 @@ void leaveAll(uint32_t now) {
   for (auto &g : guests)
     if (g.on && !g.leaving) {
       g.leaving = true;
-      walk(g, g.x + W / 2 < 160 ? -W - 4 : 324, now);
+      walk(g, (doorSide ? doorSide < 0 : g.x + W / 2 < 160) ? -W - 4 : 324, now);
     }
+}
+
+void doorShut() {  // the other board's pal is gone from here: it can come in over there
+  if (doorSide) house::palGuestLeft();
+  doorSide = 0;
 }
 
 void finish() {
   what = NOTHING;
   petHost(false);
+  doorShut();
 }
 
 void stepVisit(uint32_t now) {
@@ -204,9 +212,9 @@ void friendsAllow(bool ok, bool hol, uint32_t now) {
 
 // A friend for a visit: one from the visit set, or a roommate if none of them can come.
 static int pickGuest() {
-  const uint64_t me = 1ULL << petSkin();
-  uint64_t pool = petVisitSet() & ~me;
-  if (!pool) pool = petHomeSet() & ~me;
+  const uint64_t me = 1ULL << petSkin(), there = petNextDoor();  // the other board invites those
+  uint64_t pool = petVisitSet() & ~me & ~there;
+  if (!pool) pool = petHomeSet() & ~me & ~there;
   const int n = __builtin_popcountll(pool);
   if (!n) return -1;
   for (int k = random(n), s = 0; s < 64; s++)
@@ -214,30 +222,37 @@ static int pickGuest() {
   return -1;
 }
 
-void friendsVisit(uint32_t now) {
-  if (skinCount() < 2 || petAsleep()) return;
+static bool comeIn(int skin, int side, uint32_t now) {
+  if (skin < 0 || petAsleep() || petAway()) return false;
   friendsHush();
+  doorShut();
   for (auto &g : guests) g.on = false;
   Guest &g = guests[0];
   g = Guest();
   g.on = true;
-  g.skin = pickGuest();
-  if (g.skin < 0) {
-    g.on = false;
-    return;
-  }
+  g.skin = skin;
+  doorSide = side;
   Serial.printf("visit: %s\n", skinNick(g.skin));
-  const int hostX = petX();
-  const bool fromLeft = hostX > 160 - W / 2;  // come in on the side with room
+  int hostX = petX();
+  const bool fromLeft = side ? side < 0 : hostX > 160 - W / 2;  // come in on the side with room
+  if (side && (fromLeft ? hostX < 84 : hostX > 320 - W - 84)) petWalkTo(hostX = fromLeft ? 150 : 106, now);  // make room
   g.x = fromLeft ? -W - 4 : 324;
   walk(g, constrain(fromLeft ? hostX - 76 : hostX + 76, 0, 320 - W), now);
   petHost(true);
   what = VISIT;
   step = 0;
+  return true;
 }
+
+void friendsVisit(uint32_t now) {
+  if (skinCount() >= 2) comeIn(pickGuest(), 0, now);
+}
+
+bool friendsVisitFrom(int skin, int side, uint32_t now) { return skin != petSkin() && comeIn(skin, side, now); }
 
 void friendsParty(uint32_t now, uint32_t ms, const char *const *ls, int n) {
   friendsHush();
+  doorShut();
   lines = ls;
   nLines = n;
   lineIdx = 0;
@@ -245,7 +260,7 @@ void friendsParty(uint32_t now, uint32_t ms, const char *const *ls, int n) {
   static const int SLOTS[4] = {0, 64, 192, 256};  // the host takes the middle
   for (auto &g : guests) g.on = false;
   int order[64], cnt = 0;  // up to four of the others, picked at random: visitors and roommates
-  const uint64_t pool = (petVisitSet() | petHomeSet()) & ~(1ULL << petSkin());
+  const uint64_t pool = (petVisitSet() | petHomeSet()) & ~(1ULL << petSkin()) & ~petNextDoor();
   for (int s = 0; s < skinCount() && s < 64; s++)
     if (pool >> s & 1) order[cnt++] = s;
   for (int i = cnt - 1; i > 0; i--) {

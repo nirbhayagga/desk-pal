@@ -38,6 +38,12 @@ struct Settings {
   char ntfyServer[64] = "", ntfyTopic[48] = "", ntfyReply[48] = "", ntfyToken[48] = "";
   char otaUrl[96] = "", otaToken[64] = "";
   bool otaAuto = true;  // the nightly update; off leaves only Check for updates on the phone page
+  // Other Desk Pals in the same house (house.h): the code they all have ("": there's only this one),
+  // and what they share. All but the code and its place are the same on all of them.
+  char houseCode[21] = "";
+  uint8_t housePals = 0;    // house.h PalMode
+  uint8_t houseSpot = 0;    // this one's place from the left, 1 to 4; 0: in the order they joined
+  bool houseSet = true, houseLet = true, houseAlarm = true, houseOff = true;  // settings, letters, reminders, screens off
 };
 extern Settings cfg;
 

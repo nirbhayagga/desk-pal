@@ -14,6 +14,7 @@
 #include "app.h"
 #include "build_info.h"
 #include "defaults.h"
+#include "house.h"
 #include "net.h"
 #include "pet.h"
 #include "settings.h"
@@ -110,6 +111,7 @@ void buildState(JsonDocument &d) {
   d["hi"] = cfg.hi;
   d["crave"] = cfg.cravings;
   d["flip"] = cfg.flip;
+  d["backLight"] = (bool)HAS_BACK_LIGHT;
   d["glow"] = cfg.glow;
   d["glowHol"] = cfg.glowHol;
   d["speaker"] = cfg.speaker;
@@ -139,18 +141,15 @@ void buildState(JsonDocument &d) {
     p["home"] = petLivesHere(i);
     p["visit"] = petVisits(i);
   }
-  JsonArray rem = d["rem"].to<JsonArray>();
-  for (int i = 0; i < reminders::count(); i++) {
-    const reminders::Reminder &r = reminders::get(i);
-    JsonObject o = rem.add<JsonObject>();
-    char hm[6];
-    snprintf(hm, sizeof hm, "%02d:%02d", r.minute / 60, r.minute % 60);
-    o["t"] = hm;
-    o["days"] = r.days;
-    o["date"] = r.date;
-    o["text"] = utf8(r.text);
-    o["ring"] = r.ring == 1;
-  }
+  portal::buildReminders(d);
+  d["house"] = cfg.houseCode;
+  d["houseMsg"] = house::status();
+  d["housePals"] = cfg.housePals;
+  d["houseSpot"] = cfg.houseSpot;
+  d["houseSet"] = cfg.houseSet;
+  d["houseLet"] = cfg.houseLet;
+  d["houseAlarm"] = cfg.houseAlarm;
+  d["houseOff"] = cfg.houseOff;
   JsonObject w = d["wifi"].to<JsonObject>();
   w["online"] = net::online();
   w["status"] = net::status();
@@ -191,8 +190,8 @@ bool dateOK(const char *s, bool monthDay) {
   return strlen(s) == 10 && sscanf(s, "%4d-%2d-%2d", &y, &m, &d) == 3 && y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
 }
 
-// Applies what the page sent; nullptr if it worked, or what to tell her.
-const char *applySave(JsonDocument &in) {
+// Applies what the page sent (or, phone false, the other board); nullptr if it worked, or what to tell her.
+const char *applySave(JsonDocument &in, bool phone = true) {
   const char *DIGITS = "0123456789-";
   const char *URLCH = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~:/?#[]@!$&'()*+,;=%";
   const char *TOKEN = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~+/=";
@@ -217,9 +216,7 @@ const char *applySave(JsonDocument &in) {
   takeRaw(in, "tzName", cfg.tzName, sizeof cfg.tzName, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_+-/");
   if (in["city"].is<const char *>()) {
     const char *c = in["city"];
-    bool known = !c[0] || !strcasecmp(c, "Las Vegas");
-    for (int i = 0; i < assets::cities() && !known; i++) known = !strcasecmp(c, assets::city(i).name);
-    if (!known) {
+    if (!portal::cityKnown(c)) {
       cfg = old;
       return "That skyline isn't on this clock.";
     }
@@ -259,6 +256,16 @@ const char *applySave(JsonDocument &in) {
       cfg = old;
       return "Server addresses start with https://";
     }
+  if (in["house"].is<const char *>() && !house::codeOK(in["house"], cfg.houseCode, sizeof cfg.houseCode)) {
+    cfg = old;
+    return "A house code is 8 to 20 letters and numbers.";
+  }
+  if (in["housePals"].is<int>()) cfg.housePals = constrain(in["housePals"].as<int>(), 0, house::PALS_COUNT - 1);
+  if (in["houseSpot"].is<int>()) cfg.houseSpot = constrain(in["houseSpot"].as<int>(), 0, 4);
+  if (in["houseSet"].is<bool>()) cfg.houseSet = in["houseSet"];
+  if (in["houseLet"].is<bool>()) cfg.houseLet = in["houseLet"];
+  if (in["houseAlarm"].is<bool>()) cfg.houseAlarm = in["houseAlarm"];
+  if (in["houseOff"].is<bool>()) cfg.houseOff = in["houseOff"];
   if (in["pets"].is<JsonArray>()) {  // [{name, calls, home, visit}], in the pack's order
     JsonArray pets = in["pets"];
     uint64_t home = 0, visit = 0;
@@ -324,12 +331,12 @@ const char *applySave(JsonDocument &in) {
     reminders::set(list, k);
   }
   settingsSave();
-  if (cfg.sound != old.sound || cfg.speaker != old.speaker) sound::play(sound::LETTER);  // so she hears how loud that is
+  if (phone && (cfg.sound != old.sound || cfg.speaker != old.speaker)) sound::play(sound::LETTER);  // so she hears how loud that is
   if (tz) settingsApplyTime();
   // The phone's clock, when the board has no better one.
-  if (in["now"].is<long long>() && (!clockKnown() || !net::online())) clockSetEpoch((time_t)in["now"].as<long long>());
+  if (phone && in["now"].is<long long>() && (!clockKnown() || !net::online())) clockSetEpoch((time_t)in["now"].as<long long>());
   appSettingsChanged(place);
-  saved = true;
+  if (phone) saved = true;
   return nullptr;
 }
 
@@ -535,6 +542,29 @@ const char *portal::ssid() { return DEVICE_NAME; }
 const char *portal::pass() { return pw; }
 const char *portal::qrText() { return qr; }
 void portal::allowLan(bool on) { lanOK = on; }
+
+const char *portal::apply(JsonDocument &in) { return applySave(in, false); }
+
+void portal::buildReminders(JsonDocument &d) {
+  JsonArray rem = d["rem"].to<JsonArray>();
+  for (int i = 0; i < reminders::count(); i++) {
+    const reminders::Reminder &r = reminders::get(i);
+    JsonObject o = rem.add<JsonObject>();
+    char hm[6];
+    snprintf(hm, sizeof hm, "%02d:%02d", r.minute / 60, r.minute % 60);
+    o["t"] = hm;
+    o["days"] = r.days;
+    o["date"] = r.date;
+    o["text"] = utf8(r.text);
+    o["ring"] = r.ring == 1;
+  }
+}
+
+bool portal::cityKnown(const char *c) {
+  bool known = !c[0] || !strcasecmp(c, "Las Vegas");
+  for (int i = 0; i < assets::cities() && !known; i++) known = !strcasecmp(c, assets::city(i).name);
+  return known;
+}
 
 void portal::debugState() {
   JsonDocument d;

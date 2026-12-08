@@ -41,6 +41,7 @@
 #include <TFT_eSPI.h>
 #include <WebServer.h>
 #include "host.h"
+#include "house.h"
 #include "letters.h"
 #include "ota.h"
 #include "pages.h"
@@ -827,6 +828,14 @@ void runLoopFor(uint64_t ms) {
   }
 }
 
+void runPaced(uint64_t ms, int speed) {  // against the real clock, so two copies can talk (src/house.h)
+  const uint64_t from = virtualMs, t0 = SDL_GetTicks();
+  while (virtualMs - from < ms) {
+    runLoopFor(10);
+    while ((SDL_GetTicks() - t0) * speed < virtualMs - from) SDL_Delay(1);
+  }
+}
+
 void feed(const std::string &line) {
   std::lock_guard<std::mutex> l(serialMu);
   for (char c : line) serialIn.push_back(c);
@@ -835,6 +844,7 @@ void feed(const std::string &line) {
 
 // Each line: a serial command (see main.cpp), or one of these:
 //   wait MS                 run for that long
+//   real MS [SPEED]         the same at the real clock's pace, or SPEED times that
 //   shot FILE [ZOOM]        save the screen as a PNG
 //   frames PREFIX N MS [ZOOM]   N screenshots MS apart (PREFIX-000.png ...), for a GIF
 //   touch X Y | release     the finger
@@ -854,6 +864,7 @@ int runScript(const char *path) {
     char a[512] = "";
     int n1 = 0, n2 = 0, n3 = 0;
     if (sscanf(s.c_str(), "wait %d", &n1) == 1) runLoopFor((uint64_t)n1);
+    else if (sscanf(s.c_str(), "real %d %d", &n1, &n2) >= 1) runPaced((uint64_t)n1, n2 > 0 ? n2 : 1);
     else if (sscanf(s.c_str(), "shot %511s %d", a, &n1) >= 1) {
       if (!screenPng(a, n1 > 0 ? n1 : 1)) fprintf(stderr, "couldn't write %s\n", a), bad++;
     } else if (sscanf(s.c_str(), "frames %511s %d %d %d", a, &n1, &n2, &n3) >= 3) {
@@ -1233,6 +1244,7 @@ SDL_AppResult SDL_AppIterate(void *) {
 
 void SDL_AppQuit(void *, SDL_AppResult) {
   if (!headless) saveDeskPrefs();
+  house::leave();  // its pal can move on right away
   prefs::save();
   walkerStop();
   if (tray) SDL_DestroyTray(tray);

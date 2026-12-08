@@ -27,6 +27,11 @@ uint32_t frameAt = 0, idleUntil = 0, awakeUntil = 0, lastStep = 0, nextFx = 0, n
 bool sleepy = false, cold = false, party = false, rain = false, sunny = false;
 bool hosting = false, holding = false, letterTap = false, toBed = false;
 bool leaving = false;  // walking out to the next room
+bool away = false, wantedIt = false;  // next door
+int owed = -1;  // what she gave it while it was away: a dish or drink, or one of these
+enum { OWE_NONE = -1, OWE_FEED = -2, OWE_SODA = -3 };
+uint32_t owedAt = 0;
+uint64_t nextDoor = 0, outThere = 0;
 uint32_t walkOrderedAt = 0;  // petWalkTo: a double-tap's walk, which the tap's own release shouldn't undo
 int gameX = -1;
 int bedX = -1;
@@ -304,7 +309,55 @@ void petSetBed(int bx) {
   if (mode == SLEEP) mode = IDLE;  // wakes where it is; goes back to sleep in the new spot
 }
 
+void petSetAway(bool a) {
+  away = a;
+  leaving = holding = letterTap = toBed = pressed = hosting = false;
+  queued = 0;
+  lookDir = -1;
+  sayFrom = sayUntil = 0;
+  for (auto &p : parts) p.on = false;
+  mode = IDLE;
+  act = ACT_IDLE;
+  frame = 0;
+}
+
+bool petAway() { return away; }
+
+void petArrive(int side, const char *line, uint32_t now) {
+  petSetAway(false);
+  petEnterFrom(side, now);
+  const int o = owed;
+  owed = OWE_NONE;
+  if (o != OWE_NONE && now - owedAt < 30000) {
+    if (o == OWE_FEED) petFeed(now);
+    else if (o == OWE_SODA) petSoda(now);
+    else petServe(o, now);
+  } else if (cfg.talk && !sleepy) {
+    petSay(line ? line : talkLine(TK_HELLO), now, 3500, 1200);
+  }
+}
+
+bool petWanted() {
+  const bool w = wantedIt;
+  wantedIt = false;
+  return w;
+}
+
+static bool owe(int what, uint32_t now) {  // true: it's next door, so it comes over for this
+  if (!away) return false;
+  owed = what;
+  owedAt = now;
+  return wantedIt = true;
+}
+
+void petSetNextDoor(uint64_t friends, uint64_t out) {
+  nextDoor = friends;
+  outThere = out;
+}
+uint64_t petNextDoor() { return nextDoor; }
+
 void petCelebrate(uint32_t now) {
+  if (away) return;
   awakeUntil = now + 60000;
   queued = 0;
   toBed = false;
@@ -314,12 +367,14 @@ void petCelebrate(uint32_t now) {
 }
 
 void petFeed(uint32_t now) {
+  if (owe(OWE_FEED, now)) return;
   served = -1;
   startWalkAndDo(ACT_EAT, ACT_HAPPY, now);
   if (cfg.talk) petSay(talkLine(TK_FED), now, 4000, 4500);
 }
 
 void petSoda(uint32_t now) {
+  if (owe(OWE_SODA, now)) return;
   served = foodSoda();
   const bool wanted = cravingServed(served, now);
   startWalkAndDo(ACT_DRINK, wanted ? ACT_LOVE : ACT_HAPPY, now);
@@ -327,7 +382,7 @@ void petSoda(uint32_t now) {
 }
 
 void petServe(int item, uint32_t now) {
-  if (item < 0 || item >= foodCount()) return;
+  if (item < 0 || item >= foodCount() || owe(item, now)) return;
   served = item;
   const bool wanted = cravingServed(item, now);
   startWalkAndDo(food(item).kind == FOOD_DISH ? ACT_DINE : ACT_DRINK, wanted ? ACT_LOVE : ACT_HAPPY, now);
@@ -337,12 +392,13 @@ void petServe(int item, uint32_t now) {
 }
 
 void petDeliver(uint32_t now) {
+  if (away) return;
   leaving = false;
   awakeUntil = now + 90000;
   queued = 0;
   toBed = false;
   holding = true;
-  x = random(2) ? -petW() : bandW;  // walk in from off screen
+  if (x > -petW() && x < bandW) x = random(2) ? -petW() : bandW;  // walk in from off screen (or it's just on its way in)
   walkTo((bandW - petW()) / 2, ACT_CARRY, now);
   petSay(talkLine(TK_LETTER), now, 8000, 2500);
   sound::play(sound::LETTER);
@@ -359,6 +415,7 @@ bool petLetterTapped() {
 void petEnter(uint32_t now) { petEnterFrom(0, now); }
 
 void petEnterFrom(int side, uint32_t now) {
+  if (away) return;
   queued = 0;
   toBed = false;
   leaving = false;
@@ -367,7 +424,7 @@ void petEnterFrom(int side, uint32_t now) {
 }
 
 bool petLeave(bool right, uint32_t now) {
-  if (mode == SLEEP || hosting || holding || leaving) return false;
+  if (mode == SLEEP || hosting || holding || leaving || away) return false;
   queued = 0;
   toBed = false;
   leaving = true;
@@ -384,7 +441,7 @@ bool petOffstage() { return leaving && (x <= -petW() || x >= bandW); }
 void petSetGame(int gx) { gameX = gx; }
 
 void petAct(int a, uint32_t now) {
-  if (a < 0 || a >= ACT_COUNT || a == ACT_LOOK || a == ACT_WALK) return;
+  if (away || a < 0 || a >= ACT_COUNT || a == ACT_LOOK || a == ACT_WALK) return;
   leaving = false;
   awakeUntil = now + 60000;
   queued = 0;
@@ -428,9 +485,13 @@ void petSetSets(uint64_t home, uint64_t visit) {
 }
 
 void petCycle(int dir, uint32_t now) {
+  if (away) {  // calls it over first
+    wantedIt = true;
+    return;
+  }
   for (int k = 1; k <= count(); k++) {
     const int s = ((skin + dir * k) % count() + count()) % count();
-    if (homeSet >> s & 1) {
+    if ((homeSet >> s & 1) && !(outThere >> s & 1)) {
       if (s != skin) petSetSkin(s, now);
       return;
     }
@@ -445,6 +506,7 @@ void petSetSkin(int s, uint32_t now) {
   p.begin("pet", false);
   p.putULong("skinid", skinId(skin));
   p.end();
+  if (away) return;
   x = constrain((int)x, minX(), maxX());
   nameUntil = now + 2500;
   awakeUntil = now + 60000;
@@ -456,9 +518,10 @@ void petSetSkin(int s, uint32_t now) {
 
 int petSkin() { return skin; }
 
-void petHost(bool on) { hosting = on; }
+void petHost(bool on) { hosting = on && !away; }
 
 void petWalkTo(int tx, uint32_t now) {
+  if (away) return;
   leaving = false;
   walkOrderedAt = now;
   awakeUntil = now + 60000;
@@ -467,10 +530,11 @@ void petWalkTo(int tx, uint32_t now) {
   walkTo(tx, ACT_WALK, now);
 }
 
-int petX() { return (int)x; }
-bool petAsleep() { return mode == SLEEP; }
+int petX() { return away ? -1000 : (int)x; }
+bool petAsleep() { return mode == SLEEP && !away; }
 
 void petSay(const char *s, uint32_t now, uint32_t ms, uint32_t delay) {
+  if (away) return;
   snprintf(say, sizeof say, "%s", s);
   sayFrom = now + delay;
   sayUntil = sayFrom + ms;
@@ -553,6 +617,7 @@ bool petEating() { return act == ACT_EAT; }
 bool petDrinking() { return act == ACT_DRINK && (served < 0 || served == foodSoda()); }
 
 void petTouch(bool down, int sx, int sy, uint32_t now) {
+  if (away) return;
   if (down && !pressed) {
     pressed = true;
     pressStart = now;
@@ -602,6 +667,7 @@ void petTouch(bool down, int sx, int sy, uint32_t now) {
 void petUpdate(uint32_t now) {
   const float dt = lastStep ? (now - lastStep) / 1000.0f : 0;
   lastStep = now;
+  if (away) return;
   const bool wantSleep = sleepy && (int32_t)(now - awakeUntil) >= 0;
 
   // Animation frames (looks have no timing).
@@ -685,6 +751,7 @@ void petUpdate(uint32_t now) {
 }
 
 void petDraw(TFT_eSprite &band, uint32_t now) {
+  if (away) return;
   const Canvas c{(uint16_t *)band.getPointer(), band.width(), band.height()};
   const bool looking = lookDir >= 0;
   const Act a = looking ? ACT_LOOK : act;
@@ -740,6 +807,7 @@ void petDraw(TFT_eSprite &band, uint32_t now) {
 bool petTalking(uint32_t now) { return say[0] && (int32_t)(now - sayFrom) >= 0 && (int32_t)(now - sayUntil) < 0; }
 
 void petDrawBubble(TFT_eSprite &band, uint32_t now) {
+  if (away) return;
   const bool talking = petTalking(now);
   const Act a = lookDir >= 0 ? ACT_LOOK : act;
   const int f = lookDir >= 0 ? skinLookFrame(lookDir) : frame;

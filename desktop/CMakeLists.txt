@@ -115,7 +115,7 @@ endif()
 
 # ---- the app ----
 set(DESK_SOURCES
-  desk.cpp net_desk.cpp netbg_desk.cpp proc.cpp
+  desk.cpp net_desk.cpp netbg_desk.cpp houseudp_desk.cpp proc.cpp
   shim/shim.cpp shim/tft.cpp shim/net_shims.cpp shim/glcdfont.cpp)
 add_executable(desk-pal WIN32 MACOSX_BUNDLE ${FW_SOURCES} ${DESK_SOURCES})
 add_dependencies(desk-pal stage)

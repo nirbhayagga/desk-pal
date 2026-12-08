@@ -271,6 +271,10 @@ long random(long howbig) { return howbig <= 0 ? 0 : (long)(rng() % (uint32_t)how
 long random(long a, long b) { return b <= a ? a : a + random(b - a); }
 void randomSeed(unsigned long s) { rng.seed((uint32_t)s); }
 uint32_t esp_random() { return rng(); }
+void esp_fill_random(void *buf, size_t n) {
+  static std::random_device real;
+  for (size_t i = 0; i < n; i++) ((uint8_t *)buf)[i] = (uint8_t)real();
+}
 long map(long x, long in_min, long in_max, long out_min, long out_max) {
   return in_max == in_min ? out_min : (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
 }

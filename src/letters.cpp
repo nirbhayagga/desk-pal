@@ -12,6 +12,7 @@ namespace {
 constexpr int MAX_OPENED = 120;
 uint16_t openedIds[MAX_OPENED];
 int nOpened = 0;
+bool openedDirty = false;
 
 uint16_t idOf(int i) {
   uint32_t h = 2166136261u;
@@ -96,6 +97,24 @@ void letters::markOpened(int i) {
     nOpened--;
   }
   openedIds[nOpened++] = idOf(i);
+  openedDirty = true;
+  saveOpened();
+}
+
+int letters::openedCount() { return nOpened; }
+uint16_t letters::openedId(int k) { return openedIds[k]; }
+
+void letters::addOpened(uint16_t id) {
+  for (int k = 0; k < nOpened; k++)
+    if (openedIds[k] == id) return;
+  if (nOpened == MAX_OPENED) return;  // full: not swapped back and forth between the two boards
+  openedIds[nOpened++] = id;
+  openedDirty = true;
+}
+
+void letters::saveOpened() {
+  if (!openedDirty) return;
+  openedDirty = false;
   Preferences p;
   p.begin("letters", false);
   p.putBytes("opened", openedIds, nOpened * sizeof(uint16_t));

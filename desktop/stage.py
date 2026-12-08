@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIP = {"net.cpp", "netbg.cpp", "ota.cpp", "hwtest.cpp",  # the desktop has its own
+SKIP = {"net.cpp", "netbg.cpp", "ota.cpp", "hwtest.cpp", "houseudp.cpp",  # the desktop has its own
         "secrets.h", "letters_data.h", "setup_page.h", "build_info.h",  # personal or made below
         "fallback_pack.h", "pixel_props.h", "skyline.h", "rooms.h"}
 

@@ -24,6 +24,10 @@
 #define BOARD_E32 0
 #endif
 #define HAS_LIGHT_SENSOR (!BOARD_E32)
+// Some boards come without the light on the back: 0 takes the glow off the phone page.
+#ifndef HAS_BACK_LIGHT
+#define HAS_BACK_LIGHT 1
+#endif
 
 #ifndef DEVICE_NAME
 #define DEVICE_NAME "Desk-Pal"  // the name of its setup hotspot
@@ -142,6 +146,15 @@
 #endif
 #ifndef SOUNDS
 #define SOUNDS 2
+#endif
+// Several in one house (house.h): give them the same code, 8 to 20 letters and numbers, and they
+// find each other on the Wi-Fi. HOUSE_PALS: 0 one pal who walks between them, 1 one each, 2 separate.
+// She can change all of it on the phone page.
+#ifndef HOUSE_CODE
+#define HOUSE_CODE ""
+#endif
+#ifndef HOUSE_PALS
+#define HOUSE_PALS 0
 #endif
 // Messages (ntfy): "" leaves them off. A long random topic acts as a password on a shared server.
 #ifndef NTFY_SERVER

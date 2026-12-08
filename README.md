@@ -44,6 +44,10 @@ letters in place of personal ones.
 - **Reminders and alarms:** a pal says it at the time; an alarm rings until you touch the screen (tap to
   snooze, hold for off).
 - **Sounds,** with a small speaker in the board's speaker plug: letters, hearts, wins, and each pal's own chirp.
+- **More than one in a house:** up to four on the same Wi-Fi (the computer app counts) with the same
+  house code show different rooms of one house. One pal walks between them, or each has its own and
+  they visit each other. Settings, letters, reminders, alarms and turning the screen off can be shared
+  too, each with its own switch ([below](#more-than-one-in-a-house)).
 - **Setup from a phone:** the board makes its own Wi-Fi network and shows a QR code; the page
   it opens sets up Wi-Fi, the city, names and dates.
 - **Signed updates over Wi-Fi** with automatic rollback ([ota/](ota/README.md)).
@@ -71,6 +75,24 @@ pio run -e public -t upload
 The public build never reads personal files. The web flasher installs the same build, plus
 nightly signed updates from the site (`env:site`, [ota/](ota/README.md)); builds from source
 never update themselves.
+
+## More than one in a house
+
+On the phone page of the first one, open **More than one Desk Pal**, tap **Make one** for a house code
+and save. Put the same code in the others, on the same Wi-Fi. The first one keeps its settings and the
+others take them; after that, the newest change wins on all of them.
+
+- **Pals:** one who walks between them, one each who visit each other, or separate. Tap an empty room
+  to call the pal over. Double-tap at the edge toward another screen to send it there; at an edge with
+  nothing next to it, to go through the rooms.
+- **Rooms:** each has its own Room setting. On Auto or Shuffle, no two show the same room.
+- **Where it stands:** they line up from the left in the order they joined, or pick each one's place, so
+  the pal walks out on the right side.
+- If one is off or away, the others carry on without it, and one of them has the pal.
+
+They talk straight to each other over the home network (UDP port 47325), locked with the code
+(`src/seal.h`, `src/house.h`); nothing goes over the internet. A guest network often keeps its devices
+apart: put them all on the normal one.
 
 ## Making it your own
 

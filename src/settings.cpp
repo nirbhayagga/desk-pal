@@ -82,6 +82,13 @@ void settingsLoad() {
   getStr(p, "ntfyTok", cfg.ntfyToken, sizeof cfg.ntfyToken, NTFY_TOKEN);
   getStr(p, "otaUrl", cfg.otaUrl, sizeof cfg.otaUrl, OTA_URL);
   getStr(p, "otaTok", cfg.otaToken, sizeof cfg.otaToken, OTA_TOKEN);
+  getStr(p, "hCode", cfg.houseCode, sizeof cfg.houseCode, HOUSE_CODE);
+  cfg.housePals = getNum(p, "hPals", HOUSE_PALS) % 3;
+  cfg.houseSpot = getNum(p, "hSpot", 0) % 5;
+  cfg.houseSet = getNum(p, "hSet", 1);
+  cfg.houseLet = getNum(p, "hLet", 1);
+  cfg.houseAlarm = getNum(p, "hAlarm", 1);
+  cfg.houseOff = getNum(p, "hOff", 1);
   p.end();
   pointDates();
 }
@@ -127,6 +134,13 @@ void settingsSave() {
   putStr(p, "ntfyTok", cfg.ntfyToken, NTFY_TOKEN);
   putStr(p, "otaUrl", cfg.otaUrl, OTA_URL);
   putStr(p, "otaTok", cfg.otaToken, OTA_TOKEN);
+  putStr(p, "hCode", cfg.houseCode, HOUSE_CODE);
+  putNum(p, "hPals", cfg.housePals, HOUSE_PALS);
+  putNum(p, "hSpot", cfg.houseSpot, 0);
+  putNum(p, "hSet", cfg.houseSet, 1);
+  putNum(p, "hLet", cfg.houseLet, 1);
+  putNum(p, "hAlarm", cfg.houseAlarm, 1);
+  putNum(p, "hOff", cfg.houseOff, 1);
   p.end();
   pointDates();
 }
