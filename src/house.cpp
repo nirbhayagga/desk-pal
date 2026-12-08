@@ -346,7 +346,7 @@ void sendPeer(const Peer &p, Type type, const void *body, size_t n) { sendTo(p.i
 void sayHello(uint32_t ip, uint32_t toSession) {
   Hello h = {};
   h.proto = PROTO;
-  h.flags = (settled ? F_SETTLED : 0) | (now_.dark ? F_DARK : 0) | (petAway() ? 0 : F_PAL) | (now_.fixed ? F_FIXED : 0);
+  h.flags = (settled ? F_SETTLED : 0) | (now_.dark ? F_DARK : 0) | (petAway() && !palIsOut() ? 0 : F_PAL) | (now_.fixed ? F_FIXED : 0);
   for (int s = 0; s < S_COUNT; s++)
     if ((taking >> s & 1) && shared(s)) h.flags |= F_TAKING;
 #ifdef DESKTOP

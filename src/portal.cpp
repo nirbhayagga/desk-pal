@@ -350,13 +350,18 @@ void handleSave() {
   sendJson(ok);
 }
 
+const char *addWifi(const char *json) {
+  JsonDocument in;
+  if (deserializeJson(in, json) || !in["ssid"].is<const char *>()) return "No network name.";
+  const char *ssid = in["ssid"], *pass = in["pass"] | "";
+  if (!ssid[0] || strlen(ssid) > 32 || strlen(pass) > 63) return "That name or password is too long.";
+  net::add(ssid, pass);
+  return nullptr;
+}
+
 void handleWifi() {
   if (!guard()) return;
-  JsonDocument in;
-  if (deserializeJson(in, server->arg("plain")) || !in["ssid"].is<const char *>()) return fail("No network name.");
-  const char *ssid = in["ssid"], *pass = in["pass"] | "";
-  if (!ssid[0] || strlen(ssid) > 32 || strlen(pass) > 63) return fail("That name or password is too long.");
-  net::add(ssid, pass);
+  if (const char *err = addWifi(server->arg("plain").c_str())) return fail(err);
   JsonDocument ok;
   ok["ok"] = true;
   sendJson(ok);
@@ -578,6 +583,11 @@ void portal::debugCity(const char *q) {
   const char *err = cityLookup(q, d);
   if (err) Serial.printf("city: %s\n", err);
   else serializeJson(d, Serial), Serial.println();
+}
+
+void portal::debugWifi(const char *json) {
+  const char *err = addWifi(json);
+  Serial.printf("wifi: %s\n", err ? err : "added");
 }
 
 void portal::debugSave(const char *json) {

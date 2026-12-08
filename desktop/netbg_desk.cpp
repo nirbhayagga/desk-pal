@@ -141,13 +141,13 @@ void task() {
     bool doHeart = false, doWeather = false;
     {
       std::unique_lock<std::mutex> l(mu);
-      wake.wait_until(l, std::min(nextPoll, Clock::now() + std::chrono::seconds(1)));
+      wake.wait_for(l, std::chrono::seconds(1), [] { return !paused && (!hearts.empty() || wantWeather); });
+      if (paused) continue;
       c = settings;
       if (!hearts.empty()) from = hearts.front(), hearts.pop_front(), doHeart = true;
       doWeather = wantWeather;
       wantWeather = false;
     }
-    if (paused) continue;
     busy = true;
     if (doWeather) {
       Weather w;

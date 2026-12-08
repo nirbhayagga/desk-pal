@@ -1372,6 +1372,7 @@ static void drawClockOnly(const tm &t) {
 //   light, net, perf           light sensor, Wi-Fi state, frame time and free memory
 //   pets / next                who lives here and who visits / switch to the next one that lives here
 //   pack / pack verify / bandcheck   the asset pack / decode every frame / compare the screen with the band
+//   api wifi {"ssid": ..., "pass": ...}   adds a network, as the phone page would
 //   portal / portal lan        phone setup (lan: the page also answers on the home network, for testing)
 //   demo                       made-up dates until the next restart, for screenshots
 //   baud 921600                faster serial until the next restart (for anim)
@@ -1635,6 +1636,9 @@ static void runCommand(char *cmd, uint32_t now) {
     portal::debugCity(cmd + 9);
   } else if (!strcmp(cmd, "langs")) {
     talkDebugMix();
+  } else if (!strncmp(cmd, "api wifi ", 9)) {
+    portal::debugWifi(cmd + 9);
+    return;  // not echoed: there's a password in it
   } else if (!strncmp(cmd, "api save ", 9)) {
     portal::debugSave(cmd + 9);
   } else if (!strcmp(cmd, "portal")) {

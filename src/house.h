@@ -53,6 +53,10 @@ void palStep(const Here &here, uint32_t now);
 bool palTap(uint32_t now);                   // a tap in a room with no pal: calls it over
 bool palEdge(int side, uint32_t now);        // a double-tap at an edge (-1 left, 1 right): next door, if there's one that way
 bool palAway(char *line, size_t n);          // it's on another one: what to say about that
+bool palGoOut(uint32_t now);                 // the desktop app: it leaves its room for the computer's desktop; false: not here
+void palComeIn();                            // and comes back
+bool palIsOut();
+bool palCalledIn();                          // she tapped the empty room (once): it's on its way in
 void palGuestLeft();                         // friends.cpp: the pal that came over is on its way home
 uint8_t palEvent(Event e, uint32_t from, const uint8_t *data, size_t n, uint32_t now);
 void palAnswer(Event e, uint32_t from, uint8_t answer, uint32_t now);

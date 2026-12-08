@@ -17,7 +17,7 @@ int nNets = 0;
 enum State : uint8_t { ST_WAIT, ST_SCAN, ST_TRY, ST_ONLINE };
 State st = ST_WAIT;
 uint32_t stateAt = 0, retryAt = 0, lostAt = 0;
-int order[net::MAX_NETS], nOrder = 0, next = 0, rounds = 0;
+int order[net::MAX_NETS], nOrder = 0, next = 0, rounds = 0, tries = 0;
 bool fresh = false, held = false, forceTry = false;
 char cur[33] = "", trying[33] = "", failed[33] = "";
 
@@ -92,6 +92,7 @@ void tryNext(uint32_t now) {
   WiFi.begin(n.ssid, n.pass);
   st = ST_TRY;
   stateAt = now;
+  tries = 1;
 }
 
 void nowOnline(uint32_t now) {
@@ -138,6 +139,7 @@ void net::begin() {
 }
 
 void net::loop(uint32_t now) {
+  const int32_t been = now - stateAt;  // below 0: started since this loop's clock was read
   switch (st) {
     case ST_WAIT:
       if (nNets && (forceTry || (!held && (int32_t)(now - retryAt) >= 0))) {
@@ -147,7 +149,7 @@ void net::loop(uint32_t now) {
       break;
     case ST_SCAN: {
       const int found = WiFi.scanComplete();
-      if (found == WIFI_SCAN_RUNNING && now - stateAt < 15000) break;
+      if (found == WIFI_SCAN_RUNNING && been < 15000) break;
       int rssi[MAX_NETS];
       for (int i = 0; i < nNets; i++) {
         rssi[i] = -1000;  // not seen (maybe a hidden network): tried last
@@ -172,8 +174,17 @@ void net::loop(uint32_t now) {
       const wl_status_t s = WiFi.status();
       if (s == WL_CONNECTED) {
         nowOnline(now);
-      } else if (now - stateAt > 15000 ||
-                 (now - stateAt > 4000 && (s == WL_NO_SSID_AVAIL || s == WL_CONNECT_FAILED))) {
+      } else if (been > 15000 ||
+                 (been > 4000 && (s == WL_NO_SSID_AVAIL || s == WL_CONNECT_FAILED))) {
+        Serial.printf("wifi: try %d: status %d after %ld ms\n", tries, (int)s, (long)been);
+        const int at = order[next - 1];
+        if (tries++ < (been > 15000 ? 2 : 3) && at < nNets && !strcmp(nets[at].ssid, trying)) {  // the right password can fail too, now and then
+          const Saved &n = nets[at];
+          WiFi.disconnect();
+          WiFi.begin(n.ssid, n.pass);
+          stateAt = now;
+          break;
+        }
         snprintf(failed, sizeof failed, "%s", trying);
         WiFi.disconnect();
         tryNext(now);

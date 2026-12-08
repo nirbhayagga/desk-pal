@@ -30,6 +30,7 @@ uint32_t goTo = 0;      // asked to go there, until goUntil
 uint32_t tripAt = 0, goUntil = 0, retryAt = 0, nextTrip = 0, nextChat = 0, calledAt = 0, beddedAt = 0, ownerGoneAt = 0;
 uint32_t guestOf = 0;   // the pal visiting here lives on that one
 bool called = false, wasLinked = false;
+bool out = false, calledIn = false;  // out on the computer's desktop
 char chatFirst[48] = "";
 
 Member all[MAX_OTHERS];  // the others, left to right
@@ -106,6 +107,16 @@ void nextDoor() {
   petSetNextDoor(friends, mode() == PALS_EACH ? out : 0);
 }
 
+void handOver(uint32_t now) {
+  palVer++;
+  palOwner = there;
+  const uint32_t d[2] = {palVer, skinId(petSkin())};
+  trip = KNOCKING;
+  tripAt = now;
+  cameFrom = there;
+  tell(EV_HAND, d, sizeof d, there);
+}
+
 bool askGo(uint32_t to, uint32_t wait, uint32_t now) {
   goTo = to;
   goUntil = (now + 12000) | 1;
@@ -145,11 +156,7 @@ void house::palStep(const Here &here, uint32_t now) {
         cameFrom = there;  // if it has to come back
         if (!member(there, m)) return;
         if (goal == G_HAND && mode() == PALS_ONE && palOwner == me()) {
-          palVer++;
-          palOwner = there;
-          const uint32_t d[2] = {palVer, id};
-          trip = KNOCKING;
-          tell(EV_HAND, d, sizeof d, there);
+          handOver(now);
         } else if (goal == G_VISIT && mode() == PALS_EACH) {
           trip = KNOCKING;
           tell(EV_VISIT, &id, sizeof id, there);
@@ -169,6 +176,7 @@ void house::palStep(const Here &here, uint32_t now) {
     case AT_HOME: break;
   }
   if (!mineNow()) {
+    out = false;
     if (member(palOwner, m)) {
       ownerGoneAt = 0;
       if (petAway() && m.skin >= 0 && m.skin != petSkin()) petSetSkin(m.skin, now);  // so this one knows who it's calling
@@ -186,6 +194,15 @@ void house::palStep(const Here &here, uint32_t now) {
     if (!petAway() && past(now, retryAt)) {
       retryAt = now + 1000;
       setOff(G_GONE, palOwner, here, now);
+    }
+    return;
+  }
+  if (out) {
+    if (goUntil && mode() == PALS_ONE) {  // another screen called it: straight over
+      out = false;
+      goUntil = 0;
+      there = goTo;
+      handOver(now);
     }
     return;
   }
@@ -228,6 +245,11 @@ void house::palStep(const Here &here, uint32_t now) {
 
 bool house::palTap(uint32_t now) {
   if (!petAway()) return false;
+  if (out) {
+    calledIn = called = true;
+    palComeIn();
+    return true;
+  }
   if (trip == KNOCKING || !linked()) return true;
   ask(trip == VISITING ? there : palOwner, now);
   return true;
@@ -243,10 +265,36 @@ bool house::palEdge(int side, uint32_t now) {
 
 bool house::palAway(char *line, size_t n) {
   if (!petAway()) return false;
+  if (out) {
+    snprintf(line, n, "%s is out for a walk", petName(petSkin()));
+    return true;
+  }
   Member m;
   const bool pc = member(trip == AT_HOME ? palOwner : there, m) && m.computer;
   snprintf(line, n, pc ? "%s is on the PC" : "%s is next door", petName(petSkin()));
   return true;
+}
+
+bool house::palGoOut(uint32_t now) {
+  if (petAway() || trip != AT_HOME || friendsBusy()) return false;
+  appLetterDown();
+  petSetAway(true);
+  out = true;
+  return true;
+}
+
+void house::palComeIn() {
+  if (!out) return;
+  out = false;  // palStep lets it in
+  cameFrom = 0;
+}
+
+bool house::palIsOut() { return out; }
+
+bool house::palCalledIn() {
+  const bool c = calledIn;
+  calledIn = false;
+  return c;
 }
 
 void house::palGuestLeft() {
@@ -275,7 +323,7 @@ uint8_t house::palEvent(Event e, uint32_t from, const uint8_t *d, size_t n, uint
         friendsEnd(now);
         return AN_YES;
       }
-      if (mode() != PALS_ONE || petAway() || trip != AT_HOME) return AN_NO;
+      if (mode() != PALS_ONE || (petAway() && !out) || trip != AT_HOME) return AN_NO;
       if (petAsleep()) return AN_ASLEEP;
       if (friendsBusy()) return AN_BUSY;
       askGo(from, 0, now);

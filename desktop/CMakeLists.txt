@@ -115,7 +115,7 @@ endif()
 
 # ---- the app ----
 set(DESK_SOURCES
-  desk.cpp net_desk.cpp netbg_desk.cpp houseudp_desk.cpp proc.cpp
+  desk.cpp roam.cpp wins.cpp net_desk.cpp netbg_desk.cpp houseudp_desk.cpp proc.cpp
   shim/shim.cpp shim/tft.cpp shim/net_shims.cpp shim/glcdfont.cpp)
 add_executable(desk-pal WIN32 MACOSX_BUNDLE ${FW_SOURCES} ${DESK_SOURCES})
 add_dependencies(desk-pal stage)
@@ -146,11 +146,11 @@ if(EMSCRIPTEN)
   target_link_options(desk-pal PRIVATE -sUSE_ZLIB=1 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=33554432
     --shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
 else()
-  target_link_libraries(desk-pal PRIVATE ZLIB::ZLIB Threads::Threads)
+  target_link_libraries(desk-pal PRIVATE ZLIB::ZLIB Threads::Threads ${CMAKE_DL_LIBS})
 endif()
 if(WIN32)
   enable_language(RC)
-  target_link_libraries(desk-pal PRIVATE ws2_32)
+  target_link_libraries(desk-pal PRIVATE ws2_32 dwmapi)
   target_link_options(desk-pal PRIVATE -static)  # one .exe, no DLLs to carry around
   configure_file(app.rc.in ${CMAKE_CURRENT_BINARY_DIR}/app.rc @ONLY)  # the version from VERSION
   target_sources(desk-pal PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/app.rc)
@@ -162,4 +162,5 @@ if(APPLE)
     MACOSX_BUNDLE_GUI_IDENTIFIER "desk.pal"
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
+  target_link_libraries(desk-pal PRIVATE "-framework ApplicationServices")
 endif()

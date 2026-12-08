@@ -1,4 +1,7 @@
 #include "pet.h"
+#ifdef DESKTOP
+#include "host.h"
+#endif
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -534,7 +537,12 @@ int petX() { return away ? -1000 : (int)x; }
 bool petAsleep() { return mode == SLEEP && !away; }
 
 void petSay(const char *s, uint32_t now, uint32_t ms, uint32_t delay) {
-  if (away) return;
+  if (away) {
+#ifdef DESKTOP
+    host::palSays(s, ms, delay);  // if it's out on the computer's desktop
+#endif
+    return;
+  }
   snprintf(say, sizeof say, "%s", s);
   sayFrom = now + delay;
   sayUntil = sayFrom + ms;

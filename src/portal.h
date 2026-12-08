@@ -23,6 +23,7 @@ const char *apply(JsonDocument &in);      // settings from the other board of a 
 void buildReminders(JsonDocument &d);     // d["rem"], as the page gets them
 bool cityKnown(const char *name);         // a skyline in this build
 void debugState();           // serial "api state": what the page would get
+void debugWifi(const char *json);  // serial "api wifi {...}": as if the page added a network
 void debugSave(const char *json);  // serial "api save {...}": as if the page saved it
 void debugCity(const char *q);     // serial "api city <name>": the city search
 

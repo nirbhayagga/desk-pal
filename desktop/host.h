@@ -25,6 +25,7 @@ void notify(const char *title, const char *text);  // a message came in (UTF-8)
 void heartSent(bool ok);
 void ring();                       // the chime alone: a reminder, an alarm
 void popup(const char *title, const char *text);  // a system notification, no sound
+void palSays(const char *s, uint32_t ms, uint32_t delay);  // the pal has something to say (screen letters), and it isn't in its room
 bool isHeadless();                                // a scripted run: no window, no network checks
 }  // namespace host
 

@@ -29,12 +29,15 @@ The apps aren't signed, so the first start needs one extra step:
 
 ## Using it
 
-Click the screen to touch it; everything works as on the board (tap the pal, the menu, the inbox).
+The window is just the screen. Click it to touch it; everything works as on the board (tap the pal,
+the menu, the inbox). With the mouse on it, a small bar shows above it: drag that to move the window
+(or drag anywhere with the right button). Its buttons are the pal on your desktop, the size, on top of
+other windows, settings, help and closing it. The screen's rim lights up when the board's RGB light would.
 
 | Key | Does |
 | --- | --- |
 | B (hold) | the BOOT button (hold it 3 s for touch setup, as on the board) |
-| W | the pal walks out along the top of the taskbar |
+| W | the pal goes out on your desktop, or comes back in |
 | T | keep the window on top of the others |
 | M | sounds on or off |
 | S | save a screenshot to your Pictures folder |
@@ -42,9 +45,9 @@ Click the screen to touch it; everything works as on the board (tap the pal, the
 | 1 to 4 | window size |
 | H | help |
 
-There's also a tray menu (the pal's face near the clock): show the clock, walk on the taskbar,
-always on top, sounds, settings, quit. On GNOME the tray needs the AppIndicator extension; the
-keys do the same things.
+There's also a tray menu (the pal's face near the clock): show the clock, the pal on the
+desktop, always on top, sounds, settings, quit. On GNOME the tray needs the AppIndicator extension; the
+bar and the keys do the same things. Starting the app a second time shows the clock of the one that's running.
 
 **New versions:** the app doesn't update itself, but it asks GitHub for the latest release a
 minute after it starts and then once a day. When there's a newer one it shows one notification,
@@ -52,12 +55,26 @@ an item at the top of the tray menu that opens the release page, and a line with
 in settings (Messages and new versions). Untick "Tell me when a new version is out" there to stop
 the daily check; "Check for a new version" still asks.
 
-**The pal on the taskbar:** it walks back and forth along the top of the taskbar (the Dock on
-a Mac), looks around, waves, and sleeps at bedtime. Click it to pet it; double-click it for the
-clock. Closing the clock window while it's out leaves it walking; the tray menu or a double-click
-brings the clock back. On Linux this uses X11 (XWayland under Wayland), since Wayland doesn't let
-an app place its own windows; the see-through background needs a compositor (every current
-desktop has one).
+**The pal on your desktop:** it leaves its room and walks along the taskbar (the Dock on a Mac) and the
+tops of your windows, the clock's too. It hops down from them, floats up on a balloon, goes along when you
+move the window it's on, and falls when you close it. It looks around, waves, says things, and sleeps at
+bedtime.
+
+| On the pal | Does |
+| --- | --- |
+| Click | pets it; pops its balloon; or, when it's carrying a letter, it brings that in |
+| Drag | picks it up, to drop or throw somewhere else |
+| Double-click | shows the clock |
+| Right-click | sends it home |
+| Mouse wheel | makes it bigger or smaller |
+
+Close the clock and the pal stays, with no window. It hides while a game or a film fills the screen. In a
+shared house there's still only one of it: call it from a board and it leaves the desktop.
+
+The app asks the system where the other windows are, never what's in them. Windows, macOS, X11 and KDE
+(through a small script in its window manager, removed when the pal comes in) tell it. Other Wayland
+desktops, such as GNOME, only tell about X11 programs, so there it mostly keeps to the taskbar. On Linux
+the app runs on X11 (XWayland under Wayland), since Wayland doesn't let an app place its own windows.
 
 **Settings** open in your web browser, served by the app on this computer only
 (`http://127.0.0.1:8585/` or the next free port). It's the board's phone page, without the
@@ -154,7 +171,8 @@ so a script gives the same pictures whenever it's run; `time` sets the date for 
 
 ## How it's put together
 
-`desk.cpp` is the app: the window, the taskbar pal, the tray, sounds, notifications. The
+`desk.cpp` is the app: the window, the tray, sounds, notifications. `roam.cpp` is the pal on the desktop,
+and `wins.cpp` finds the windows it can stand on. The
 firmware's hardware libraries are replaced by small stand-ins in `shim/`: `TFT_eSPI` (the screen,
 with the library's drawing and font code so the pixels match), `XPT2046_Touchscreen` (the mouse),
 `Preferences` (a file), `WebServer` (the settings page, on this computer only), `HTTPClient`

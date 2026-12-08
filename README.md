@@ -52,8 +52,8 @@ letters in place of personal ones.
   it opens sets up Wi-Fi, the city, names and dates.
 - **Signed updates over Wi-Fi** with automatic rollback ([ota/](ota/README.md)).
 - **On a computer too:** a desktop app for Windows, macOS and Linux (Intel and ARM), and a
-  browser version, running the same firmware ([desktop/](desktop/README.md)). On a computer, a
-  pal can also walk along the taskbar.
+  browser version, running the same firmware ([desktop/](desktop/README.md)). There, a pal can
+  also leave its window and walk around your desktop, on the taskbar and on top of other windows.
 
 ## Getting it onto a board
 
