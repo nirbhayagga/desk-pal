@@ -74,6 +74,7 @@ def use(name):
     if not prof.exists():
         sys.exit(f"No profile {name!r}: {prof} is missing.")
     ok = link(ROOT / "src" / "secrets.h", prof)
+    os.utime(prof)  # the build compares times first: two profiles saved in the same second look like one file
     for rel, there in [(r, PRIVATE / r) for r in SHARED] + [(LETTERS, prof.parent / "letters.txt")]:
         if there.exists():
             ok = link(ROOT / rel, there) and ok
