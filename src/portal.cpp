@@ -266,12 +266,12 @@ const char *applySave(JsonDocument &in, bool phone = true) {
   if (in["houseLet"].is<bool>()) cfg.houseLet = in["houseLet"];
   if (in["houseAlarm"].is<bool>()) cfg.houseAlarm = in["houseAlarm"];
   if (in["houseOff"].is<bool>()) cfg.houseOff = in["houseOff"];
-  if (in["pets"].is<JsonArray>()) {  // [{name, calls, home, visit}], in the pack's order
+  if (in["pets"].is<JsonArray>()) {  // [{name, calls, home, visit}], in the pack's order; left out: as it is
     JsonArray pets = in["pets"];
     uint64_t home = 0, visit = 0;
     for (int i = 0; i < (int)pets.size() && i < skinCount() && i < 64; i++) {
-      if (pets[i]["home"] | false) home |= 1ULL << i;
-      if (pets[i]["visit"] | false) visit |= 1ULL << i;
+      if (pets[i]["home"] | petLivesHere(i)) home |= 1ULL << i;
+      if (pets[i]["visit"] | petVisits(i)) visit |= 1ULL << i;
     }
     if (!home) {
       cfg = old;

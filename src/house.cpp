@@ -452,13 +452,14 @@ void lookForEdits(uint32_t now) {
   const uint32_t h = hashOf(s);
   if (h == mine[s].hash) return;
   mine[s].hash = h;
-  if (s != S_LETTERS) {
+  const bool joining = (taking >> s & 1) && shared(s) && house::linked();  // still taking theirs: what's saved here doesn't win
+  if (s != S_LETTERS && !joining) {
     uint32_t v = mine[s].ver;
     for (const Peer &p : peers)
       if (p.linked) v = max(v, (uint32_t)p.hello.d[s].ver);
     mine[s].ver = nextVer(v);
   }
-  taking &= ~(1u << s);
+  if (!joining) taking &= ~(1u << s);
   saveState();
   helloSoon = true;
 }

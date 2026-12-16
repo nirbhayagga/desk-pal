@@ -184,7 +184,7 @@ summary { font-weight: 600; cursor: pointer; }
 const ZONES = /*ZONES*/{};
 const $ = s => document.querySelector(s);
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-let st = null, pick = null;
+let st = null, pick = null, base = {};  // base: what the form said when it was filled in
 
 function say(t, cls) { const m = $("#msg"); m.textContent = t; m.className = cls || ""; }
 function mins(v) { if (!v) return null; const [h, m] = v.split(":").map(Number); return h * 60 + m; }
@@ -193,6 +193,7 @@ async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   return r.json();
 }
+const houseZone = s => s.house && s.tzName;  // a shared house has one time zone: a city changes it, not whichever phone is here
 function phoneZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } }
 
 function showMix() { const on = $("#talk").value === "2"; $("#mix").style.display = on ? "flex" : "none"; $("#mixnote").style.display = on ? "block" : "none"; }
@@ -225,7 +226,7 @@ function fill() {
     const o = document.createElement("option"); o.value = v; o.textContent = t; city.append(o);
   }
   city.value = st.city;
-  const pz = phoneZone();
+  const pz = houseZone(st) ? "" : phoneZone();
   $("#tzline").textContent = pz && ZONES[pz] ? "Time zone: " + pz + " (from this phone" + (st.tzName && st.tzName !== pz ? "; it was " + st.tzName : "") + ")." : "Time zone: " + (st.tzName || st.tz) + ".";
   const pets = $("#pets"); pets.textContent = "";
   const groups = {};
@@ -277,6 +278,7 @@ function fill() {
     $("#otaCheck").textContent = "Check for a new version";
     $("#msgSum").textContent = st.otaOn ? "Messages and new versions" : "Messages"; $("h1").textContent = "Desk Pal settings";
   }
+  base = form();
 }
 
 // More than one in a house (src/house.h): a code they all have, and what they share.
@@ -332,7 +334,24 @@ function showSound() {
 }
 function remButton() { $("#remAdd").disabled = $("#rem").children.length >= 8; }
 
-async function refresh() { try { const s = await api("/api/state"); fillWifi(s.wifi); if (st) { st.houseMsg = s.houseMsg; showHouse(); } } catch (e) {} }
+// The settings can change while this is open: a board that just got on the Wi-Fi takes its house's. They
+// show up here unless she's in the middle of something.
+const settings = s => JSON.stringify({...s, wifi: 0, clock: 0, houseMsg: 0, otaMsg: 0, otaSeq: 0, otaLink: 0});
+function busy() {
+  const a = document.activeElement;
+  return !!pick || $("#city").value || $("#cities").children.length || $("#ntfyTok").value || $("#otaTok").value ||
+    (a && a.matches("input, select") && !a.closest("#wifiSec")) || Object.keys(changes()).length;
+}
+async function refresh() {
+  const was = st;
+  try {
+    const s = await api("/api/state");
+    fillWifi(s.wifi);
+    if (!st || st !== was) return;  // saved in the meantime: that one is newer
+    if (settings(s) !== settings(st) && !busy()) { st = s; fill(); }
+    else { st.houseMsg = s.houseMsg; showHouse(); }
+  } catch (e) {}
+}
 
 // What each pal calls her: one of the names above, or all of them in turn.
 function showCalls() {
@@ -345,9 +364,10 @@ function showCalls() {
   }
 }
 
-async function save() {
+// What the form says, by the board's names for it.
+function form() {
   const bm = Number($("#bm").value), bd = Number($("#bd").value);
-  const body = {
+  const f = {
     name: $("#name").value.trim(), nicks: $("#nicks").value.trim(), since: $("#since").value, cd: $("#cd").value, cdName: $("#cdName").value.trim(),
     bday: bm && bd ? String(bm).padStart(2, "0") + "-" + String(bd).padStart(2, "0") : "",
     fahr: $("#fahr").value === "1", h24: $("#h24").value === "1", city: $("#skyline").value, friends: $("#friends").checked, crave: $("#crave").checked, flip: $("#flip").checked, glow: Number($("#glow").value), glowHol: $("#glowHol").checked, sound: Number($("#sound").value), speaker: $("#speaker").checked,
@@ -359,14 +379,37 @@ async function save() {
     ntfyOn: $("#ntfyOn").checked, ntfySrv: $("#ntfySrv").value.trim(), ntfyTopic: $("#ntfyTopic").value.trim(), ntfyReply: $("#ntfyReply").value.trim(),
     house: $("#house").value.trim(), housePals: Number($("#housePals").value), houseSpot: Number($("#houseSpot").value),
     houseSet: $("#houseSet").checked, houseLet: $("#houseLet").checked, houseAlarm: $("#houseAlarm").checked, houseOff: $("#houseOff").checked,
-    otaUrl: $("#otaUrl").value.trim(), otaAuto: $("#otaAuto").checked, now: Math.floor(Date.now() / 1000),
+    otaUrl: $("#otaUrl").value.trim(), otaAuto: $("#otaAuto").checked,
   };
   const w = mins($("#wake").value), b = mins($("#bed").value);
-  if (w !== null) body.wake = w;
-  if (b !== null) body.bed = b;
+  if (w !== null) f.wake = w;
+  if (b !== null) f.bed = b;
+  return f;
+}
+
+// Only what she changed. In a shared house the newest change wins on every board, so sending the rest too
+// would put this page's old settings over the others'.
+function changes() {
+  const f = form(), out = {};
+  for (const k in f) if (JSON.stringify(f[k]) !== JSON.stringify(base[k])) out[k] = f[k];
+  if (out.pets) out.pets = f.pets.map((p, i) => Object.fromEntries(Object.entries(p).filter(([k, v]) => v !== base.pets[i][k])));
+  return out;
+}
+
+// Reminders go as one list. If the others' came in after this page loaded, what she added or removed is done to theirs.
+function mergeRem(mine, theirs) {
+  const key = r => JSON.stringify([r.t, Number(r.days), r.date || "", r.text, !!r.ring]), has = (list, r) => list.some(x => key(x) === key(r));
+  return [...theirs.filter(r => has(mine, r) || !has(base.rem, r)), ...mine.filter(r => !has(base.rem, r) && !has(theirs, r))];
+}
+
+async function save() {
+  let s = st;
+  try { s = await api("/api/state"); } catch (e) {}  // it may have taken the others' settings just now
+  const body = {...changes(), now: Math.floor(Date.now() / 1000)};
+  if (body.rem) body.rem = mergeRem(body.rem, s.rem);
   if ($("#ntfyTok").value) body.ntfyTok = $("#ntfyTok").value.trim();
   if ($("#otaTok").value) body.otaTok = $("#otaTok").value.trim();
-  const zone = pick ? pick.timezone : phoneZone();
+  const zone = pick ? pick.timezone : houseZone(s) ? "" : phoneZone();
   if (zone && ZONES[zone]) { body.tz = ZONES[zone]; body.tzName = zone; }
   if (pick) { body.place = [pick.name, pick.admin1].filter(Boolean).join(", "); body.lat = pick.latitude.toFixed(4); body.lon = pick.longitude.toFixed(4); }
   say("Saving...");
