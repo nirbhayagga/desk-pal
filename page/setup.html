@@ -86,7 +86,7 @@ summary { font-weight: 600; cursor: pointer; }
 
 <section>
 <h2>Pals</h2>
-<p class="note">The ones that live here are the ones you switch between (hold the clock). Visitors drop by now and then.</p>
+<p class="note">The ones that live here are the ones you switch between (hold the clock). Visitors drop by now and then. Two who live together are out at the same time.</p>
 <div id="pets"></div>
 </section>
 
@@ -248,7 +248,10 @@ function fill() {
       row.append(box("home" + i, "Lives here", p.home), box("visit" + i, "Visits", p.visit));
       const calls = document.createElement("select"); calls.id = "calls" + i; calls.className = "calls"; calls.style.marginTop = "8px"; calls.setAttribute("aria-label", p.kind + " calls you");
       calls.append(new Option(p.calls, p.calls)); calls.value = p.calls;
-      d.append(l, inp, calls, row);
+      const mate = document.createElement("select"); mate.id = "with" + i; mate.style.marginTop = "8px"; mate.setAttribute("aria-label", "Who " + p.kind + " lives with");
+      mate.append(new Option("Lives alone", "-1"), ...st.pets.map((q, k) => [q, k]).filter(([, k]) => k !== i).map(([q, k]) => new Option("Lives with " + (q.name || q.nick), k)));
+      mate.value = String(p.with); mate.onchange = () => pairUp(i);
+      d.append(l, inp, calls, mate, row);
     }
     pets.append(d);
   }
@@ -353,6 +356,15 @@ async function refresh() {
   } catch (e) {}
 }
 
+// Two who live together: the other one's card says so too, and whoever either of them was with is alone again.
+function pairUp(i) {
+  const mate = k => $("#with" + k), j = Number(mate(i).value);
+  st.pets.forEach((p, k) => { if (k !== i && k !== j && [i, j].includes(Number(mate(k).value))) mate(k).value = "-1"; });
+  if (j < 0) return;
+  mate(j).value = String(i);
+  $("#home" + i).checked = $("#home" + j).checked = true;
+}
+
 // What each pal calls her: one of the names above, or all of them in turn.
 function showCalls() {
   const names = [...new Set([$("#name").value, ...$("#nicks").value.split(",")].map(s => s.trim().slice(0, 12)).filter(Boolean))];
@@ -374,7 +386,7 @@ function form() {
     night: Number($("#night").value), bright: Number($("#bright").value), scene: Number($("#scene").value), talk: Number($("#talk").value),
     es: Number($("#es").value), hi: Number($("#hi").value),
     hol: ($("#h1").checked ? 1 : 0) | ($("#h2").checked ? 2 : 0) | ($("#h4").checked ? 4 : 0),
-    pets: st.pets.map((p, i) => ({ name: $("#pet" + i).value.trim(), calls: $("#calls" + i).value, home: $("#home" + i).checked, visit: $("#visit" + i).checked })),
+    pets: st.pets.map((p, i) => ({ name: $("#pet" + i).value.trim(), calls: $("#calls" + i).value, home: $("#home" + i).checked, visit: $("#visit" + i).checked, with: Number($("#with" + i).value) })),
     rem: [...$("#rem").children].map(d => d.get()).filter(r => r.text || r.t),
     ntfyOn: $("#ntfyOn").checked, ntfySrv: $("#ntfySrv").value.trim(), ntfyTopic: $("#ntfyTopic").value.trim(), ntfyReply: $("#ntfyReply").value.trim(),
     house: $("#house").value.trim(), housePals: Number($("#housePals").value), houseSpot: Number($("#houseSpot").value),

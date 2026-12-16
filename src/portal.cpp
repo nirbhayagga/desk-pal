@@ -140,6 +140,7 @@ void buildState(JsonDocument &d) {
     p["calls"] = utf8(petCallsHer(i));
     p["home"] = petLivesHere(i);
     p["visit"] = petVisits(i);
+    p["with"] = petMate(i);
   }
   portal::buildReminders(d);
   d["house"] = cfg.houseCode;
@@ -266,7 +267,7 @@ const char *applySave(JsonDocument &in, bool phone = true) {
   if (in["houseLet"].is<bool>()) cfg.houseLet = in["houseLet"];
   if (in["houseAlarm"].is<bool>()) cfg.houseAlarm = in["houseAlarm"];
   if (in["houseOff"].is<bool>()) cfg.houseOff = in["houseOff"];
-  if (in["pets"].is<JsonArray>()) {  // [{name, calls, home, visit}], in the pack's order; left out: as it is
+  if (in["pets"].is<JsonArray>()) {  // [{name, calls, home, visit, with}], in the pack's order; left out: as it is
     JsonArray pets = in["pets"];
     uint64_t home = 0, visit = 0;
     for (int i = 0; i < (int)pets.size() && i < skinCount() && i < 64; i++) {
@@ -287,6 +288,8 @@ const char *applySave(JsonDocument &in, bool phone = true) {
       toScreen(pets[i]["name"].as<const char *>(), b, sizeof b);
       if (strcmp(b, petCustomName(i))) petSetName(i, b, millis());
     }
+    for (int i = 0; i < (int)pets.size() && i < skinCount(); i++)
+      if (pets[i]["with"].is<int>()) petPair(i, max(-1, pets[i]["with"].as<int>()));
     petSetSets(home, visit);
   }
   if (in["rem"].is<JsonArray>()) {  // [{t: "HH:MM", days: 0-127 (0: once), date: "YYYY-MM-DD", text, ring}]

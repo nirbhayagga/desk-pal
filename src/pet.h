@@ -50,6 +50,11 @@ uint64_t petHomeSet();
 uint64_t petVisitSet();
 void petSetSets(uint64_t home, uint64_t visit);  // saved; home must have at least one pet
 void petReset(uint32_t now);  // names, outfits, who lives here and visits: back to the build's defaults
+// Two who live together: when one is out, the other comes along (mate.h). Saved; off unless she picks it.
+int petMate(int skin);                      // who this one lives with, or -1
+void petPair(int a, int b);                 // these two now (each leaves whoever it was with); b -1: a lives alone
+void petSetMates(const int8_t with[64]);    // all of them at once
+uint64_t petOutThere();                     // bits: the pals the other boards have out (one each only)
 inline bool petLivesHere(int s) { return s >= 0 && s < 64 && (petHomeSet() >> s & 1); }
 inline bool petVisits(int s) { return s >= 0 && s < 64 && (petVisitSet() >> s & 1); }
 
@@ -83,6 +88,30 @@ const char *petCustomName(int skin);  // "" if she hasn't renamed it
 void petSetName(int skin, const char *name, uint32_t now);  // "" goes back to the default name
 const char *petCallsHer(int skin);    // the name this one always uses for her, or "": it takes turns (talk.h herNameFor)
 void petSetCallsHer(int skin, const char *name);
+// For the one it lives with (mate.cpp), which is drawn and behaves like it.
+struct PalLook {
+  int skin;
+  Act act;
+  int frame;
+  bool flip;
+  int x, y;
+  int bedX = -1;         // tucked into the bed there
+  bool letter = false;   // holding one
+  uint32_t *fxAt;        // when its next bubble (or puff of steam) is due
+};
+void petDrawPal(TFT_eSprite &band, const PalLook &l, uint32_t now);
+void petDrawName(TFT_eSprite &band, int skin, int headX, int headY);
+int petLoops(Act a);                 // how many times an animation repeats
+int petGoal();                       // where it is, or is walking to (left edge; far off screen when away)
+bool petSleepTime(uint32_t now);     // night, and nobody has played with it in the last minute
+bool petIsCold();
+bool petIsFree(uint32_t now);        // just standing around
+void petStir(uint32_t now);          // awake for a minute, like any touch
+void petPlace(int x);                // stands there now (trading places)
+int petDirFrom(int left, int sx, int sy);  // which way a pal at left looks to see that point
+void petHeartAt(int left, uint32_t now);
+void petZAt(int left, int lift, uint32_t now);
+
 bool petEating();    // the bowl is in its paws, not on the grass
 bool petDrinking();  // same for the can
 

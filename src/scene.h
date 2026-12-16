@@ -41,7 +41,7 @@ void sceneSetCity(int idx);        // the skyline: -1 Las Vegas (built in), else
 int sceneCity();
 bool sceneDay();                   // the sun is up
 bool sceneIndoors();
-int sceneBedX();                   // the middle of the pet's bed on screen, or -1 (only the bedroom has one)
+int sceneBedX(int which = 0);                   // the middle of the pet's bed on screen, or -1 (only the bedroom has one)
 int sceneGameX();                  // where the pet stands to play (the game room), or -1
 // Messages a plane tows across the sky now and then (pointers kept; at most 4).
 void sceneSetBanners(const char *const *lines, int n, bool special);  // special: her birthday, the anniversary
@@ -50,7 +50,7 @@ void scenePaint(const Canvas &c, int y0);  // the still scene for screen rows y0
 // The band, back to front: background, decorations, sky effects; then the pets; then rain and snow.
 void sceneBandBack(TFT_eSprite &band, uint32_t now, bool bowl, bool can);
 void sceneBandFront(const Canvas &c, uint32_t now);
-void sceneBedFront(const Canvas &c);  // the blanket, over a pet asleep in its bed
+void sceneBedFront(const Canvas &c, int x);  // the blanket, over a pet asleep in its bed
 void sceneShowSphere(int img);  // hold one Sphere picture (for testing); -1 goes back to taking turns
 void sceneFountains(uint32_t now);  // the Bellagio fountains put on a show (outdoors)
 bool sceneFountainsOn(uint32_t now);

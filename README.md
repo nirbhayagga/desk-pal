@@ -44,6 +44,8 @@ letters in place of personal ones.
 - **Reminders and alarms:** a pal says it at the time; an alarm rings until you touch the screen (tap to
   snooze, hold for off).
 - **Sounds,** with a small speaker in the board's speaker plug: letters, hearts, wins, and each pal's own chirp.
+- **Two who live together:** pick who a pal lives with on the phone page, and the two are out at the same time.
+  They share meals, sleep side by side, and now and then hug, play or talk.
 - **More than one in a house:** up to four on the same Wi-Fi (the computer app counts) with the same
   house code show different rooms of one house. One pal walks between them, or each has its own and
   they visit each other. Settings, letters, reminders, alarms and turning the screen off can be shared
@@ -85,6 +87,7 @@ others take them; after that, the newest change wins on all of them.
 - **Pals:** one who walks between them, one each who visit each other, or separate. Tap an empty room
   to call the pal over. Double-tap at the edge toward another screen to send it there; at an edge with
   nothing next to it, to go through the rooms.
+- **Two who live together** walk over together. With one pal each, the two can also be on two screens, and visit.
 - **Rooms:** each has its own Room setting. On Auto or Shuffle, no two show the same room.
 - **Where it stands:** they line up from the left in the order they joined, or pick each one's place, so
   the pal walks out on the right side.

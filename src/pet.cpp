@@ -9,6 +9,7 @@
 #include "art.h"
 #include "defaults.h"
 #include "food.h"
+#include "mate.h"
 #include "scene.h"
 #include "settings.h"
 #include "sound.h"
@@ -34,6 +35,7 @@ bool away = false, wantedIt = false;  // next door
 int owed = -1;  // what she gave it while it was away: a dish or drink, or one of these
 enum { OWE_NONE = -1, OWE_FEED = -2, OWE_SODA = -3 };
 uint32_t owedAt = 0;
+bool comingBack = false;
 uint64_t nextDoor = 0, outThere = 0;
 uint32_t walkOrderedAt = 0;  // petWalkTo: a double-tap's walk, which the tap's own release shouldn't undo
 int gameX = -1;
@@ -41,6 +43,7 @@ int bedX = -1;
 Hat hat = HAT_NONE;
 constexpr int MAX_SKINS = 64, BED_LIFT = 8;  // 64: the home and visit sets are bitmasks
 uint64_t homeSet = 1, visitSet = 0;
+int8_t mates[MAX_SKINS];  // who each one lives with, or -1
 Outfit outfits[MAX_SKINS];
 char names[MAX_SKINS][PET_NAME_MAX + 1];
 char callsHer[MAX_SKINS][sizeof cfg.owner];
@@ -71,7 +74,9 @@ int maxX() { return bandW - petW() - 4; }
 int bedSpot() { return constrain(bedX - petW() / 2, minX(), maxX()); }
 bool inBed() { return bedX >= 0 && (mode == SLEEP || act == ACT_WAKE) && abs((int)x - bedSpot()) < 2; }
 
-int loopsFor(Act a) {
+}  // namespace
+
+int petLoops(Act a) {
   switch (a) {
     case ACT_EAT: case ACT_DINE: return 3;
     case ACT_DRINK: return 2;
@@ -83,6 +88,8 @@ int loopsFor(Act a) {
     default: return 1;
   }
 }
+
+namespace {
 
 void play(Act a, uint32_t now) {
   if (!skinFrames(skin, a)) a = ACT_IDLE;  // an asset pack from before that animation
@@ -114,7 +121,7 @@ void toSleep(uint32_t now) {
 
 void oneShot(Act a, uint32_t now) {
   mode = ONESHOT;
-  loopsLeft = loopsFor(a);
+  loopsLeft = petLoops(a);
   play(a, now);
 }
 
@@ -155,9 +162,7 @@ void spawn(Kind kind, float px, float py, float vx, float vy, uint32_t life, uin
     }
 }
 
-void heart(uint32_t now) {
-  spawn(HEART_FX, x + petW() / 2 - 7 + random(-16, 17), petTop() + 24, random(-10, 11), -28, 1500, now);
-}
+void heart(uint32_t now) { petHeartAt((int)x, now); }
 
 void confetti(uint32_t now, int n) {
   for (int i = 0; i < n; i++)
@@ -165,20 +170,26 @@ void confetti(uint32_t now, int n) {
           CONFETTI[random(5)]);
 }
 
+void moveParts(float dt, uint32_t now) {
+  for (auto &p : parts) {
+    if (!p.on) continue;
+    if ((int32_t)(now - p.until) >= 0) {
+      p.on = false;
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.kind == CONFETTI_FX && p.y > 100) p.on = false;
+  }
+}
+
 bool onPet(int sx, int sy) {
   const int top = bandY + petTop();
   return sx >= x && sx < x + petW() && sy >= top && sy < top + skinH();
 }
 
-int dirToward(int sx, int sy) {  // 0 = up, clockwise, 16 steps
-  const float fx = x + petW() / 2.0f, fy = bandY + petTop() + 30;
-  float deg = atan2f(sx - fx, -(sy - fy)) * 180.0f / PI;
-  if (deg < 0) deg += 360;
-  return (int)lroundf(deg / 22.5f) % 16;
-}
-
-bool glassesOn(Act a) {
-  const uint8_t pick = outfits[skin].shades;
+bool glassesOn(int s, Act a) {
+  const uint8_t pick = outfits[s].shades;
   return (pick == PK_ON || (pick == PK_AUTO && sunny)) && a != ACT_SLEEP && a != ACT_WAKE && a != ACT_LOVE && a != ACT_SAD && a != ACT_SHIVER;
 }
 
@@ -201,7 +212,9 @@ void startWalkAndDo(Act first, Act then, uint32_t now) {
   toBed = false;
   enqueue(first);
   enqueue(then);
-  walkTo((bandW - petW()) / 2, ACT_WALK, now);
+  const int middle = mateMiddle();
+  mateMeal(first, then, now);
+  walkTo(middle, ACT_WALK, now);
 }
 
 void chatter(uint32_t now) {
@@ -241,6 +254,34 @@ uint64_t setFrom(const char *list) {
   return m;
 }
 
+void savePairs() {
+  uint32_t ids[MAX_SKINS];
+  size_t n = 0;
+  for (int s = 0; s < count(); s++)
+    if (mates[s] > s) ids[n++] = skinId(s), ids[n++] = skinId(mates[s]);
+  Preferences p;
+  p.begin("pet", false);
+  if (n) p.putBytes("pairs", ids, n * 4);
+  else p.remove("pairs");
+  p.end();
+}
+
+void loadPairs(Preferences &p) {
+  memset(mates, -1, sizeof mates);
+  uint32_t ids[MAX_SKINS];
+  const size_t n = p.getBytesLength("pairs");
+  if (!n || n > sizeof ids || n % 8) return;
+  p.getBytes("pairs", ids, n);
+  for (size_t k = 0; k < n / 4; k += 2) {
+    int a = -1, b = -1;
+    for (int s = 0; s < count(); s++) {
+      if (skinId(s) == ids[k]) a = s;
+      if (skinId(s) == ids[k + 1]) b = s;
+    }
+    if (a >= 0 && b >= 0 && a != b) mates[a] = b, mates[b] = a;
+  }
+}
+
 // Saved sets are lists of pet ids, so they survive a new pack; pets it doesn't know are left out.
 uint64_t loadSet(Preferences &p, const char *key, const char *fallback) {
   uint32_t ids[MAX_SKINS];
@@ -277,6 +318,7 @@ void petBegin(int y, int w) {
   homeSet = loadSet(p, "home", PETS_HOME);
   visitSet = loadSet(p, "visit", PETS_VISIT);
   if (!homeSet) homeSet = 1;
+  loadPairs(p);
   skin = -1;
   for (int i = 0; i < count(); i++) {
     if (skinId(i) == want) skin = i;
@@ -328,7 +370,9 @@ bool petAway() { return away; }
 
 void petArrive(int side, const char *line, uint32_t now) {
   petSetAway(false);
+  comingBack = true;
   petEnterFrom(side, now);
+  comingBack = false;
   const int o = owed;
   owed = OWE_NONE;
   if (o != OWE_NONE && now - owedAt < 30000) {
@@ -358,6 +402,27 @@ void petSetNextDoor(uint64_t friends, uint64_t out) {
   outThere = out;
 }
 uint64_t petNextDoor() { return nextDoor; }
+uint64_t petOutThere() { return outThere; }
+
+int petMate(int s) { return s >= 0 && s < MAX_SKINS ? mates[s] : -1; }
+
+void petSetMates(const int8_t with[64]) {
+  if (!memcmp(mates, with, sizeof mates)) return;
+  memcpy(mates, with, sizeof mates);
+  savePairs();
+}
+
+void petPair(int a, int b) {
+  if (a < 0 || a >= count() || b >= count() || a == b || petMate(a) == b) return;
+  int8_t with[MAX_SKINS];
+  memcpy(with, mates, sizeof with);
+  for (int s : {a, b}) {
+    const int was = s >= 0 ? with[s] : -1;
+    if (was >= 0) with[was] = with[s] = -1;
+  }
+  if (b >= 0) with[a] = b, with[b] = a;
+  petSetMates(with);
+}
 
 void petCelebrate(uint32_t now) {
   if (away) return;
@@ -365,6 +430,7 @@ void petCelebrate(uint32_t now) {
   queued = 0;
   toBed = false;
   oneShot(ACT_WIN, now);
+  mateJoin(ACT_WIN, now);
   confetti(now, 14);
   for (int i = 0; i < 3; i++) heart(now);
 }
@@ -424,6 +490,7 @@ void petEnterFrom(int side, uint32_t now) {
   leaving = false;
   x = side < 0 ? -petW() : side > 0 ? bandW : random(2) ? -petW() : bandW;
   walkTo((bandW - petW()) / 2 + random(-50, 51), ACT_WALK, now);
+  mateEnter(side, comingBack, now);
 }
 
 bool petLeave(bool right, uint32_t now) {
@@ -435,11 +502,12 @@ bool petLeave(bool right, uint32_t now) {
   mode = WALK;
   faceLeft = !right;
   play(ACT_WALK, now);
+  mateLeave(right, now);
   return true;
 }
 
 bool petLeaving() { return leaving; }
-bool petOffstage() { return leaving && (x <= -petW() || x >= bandW); }
+bool petOffstage() { return leaving && (x <= -petW() || x >= bandW) && mateOffstage(); }
 
 void petSetGame(int gx) { gameX = gx; }
 
@@ -449,7 +517,9 @@ void petAct(int a, uint32_t now) {
   awakeUntil = now + 60000;
   queued = 0;
   toBed = false;
+  if (a == ACT_DRINK) served = -1;  // a soda, not the last thing she gave it
   oneShot((Act)a, now);
+  mateJoin((Act)a, now);
   if (a == ACT_PARTY || a == ACT_WIN) confetti(now, 12);
   if (a == ACT_LOVE) for (int i = 0; i < 3; i++) heart(now);
 }
@@ -465,6 +535,7 @@ void petReset(uint32_t now) {
   }
   homeSet = setFrom(PETS_HOME);
   visitSet = setFrom(PETS_VISIT);
+  memset(mates, -1, sizeof mates);
   if (!homeSet) homeSet = 1;
   petSetSkin(__builtin_ctzll(homeSet), now);
 }
@@ -535,6 +606,29 @@ void petWalkTo(int tx, uint32_t now) {
 
 int petX() { return away ? -1000 : (int)x; }
 bool petAsleep() { return mode == SLEEP && !away; }
+int petGoal() { return away ? -1000 : mode == WALK && !leaving ? targetX : (int)x; }
+bool petSleepTime(uint32_t now) { return sleepy && (int32_t)(now - awakeUntil) >= 0; }
+bool petIsCold() { return cold; }
+bool petIsFree(uint32_t now) { return !away && mode == IDLE && act == ACT_IDLE && !leaving && !hosting && !holding && !toBed && !petSleepTime(now); }
+void petPlace(int px) { x = constrain(px, minX(), maxX()); }
+
+void petStir(uint32_t now) {
+  awakeUntil = now + 60000;
+  toBed = false;
+}
+
+int petDirFrom(int left, int sx, int sy) {  // 0 = up, clockwise, 16 steps
+  const float fx = left + petW() / 2.0f, fy = bandY + petTop() + 30;
+  float deg = atan2f(sx - fx, -(sy - fy)) * 180.0f / PI;
+  if (deg < 0) deg += 360;
+  return (int)lroundf(deg / 22.5f) % 16;
+}
+
+void petHeartAt(int left, uint32_t now) {
+  spawn(HEART_FX, left + petW() / 2 - 7 + random(-16, 17), petTop() + 24, random(-10, 11), -28, 1500, now);
+}
+
+void petZAt(int left, int lift, uint32_t now) { spawn(Z_FX, left + petW() * 0.65f, petTop() + 26 - lift, 7, -10, 2600, now); }
 
 void petSay(const char *s, uint32_t now, uint32_t ms, uint32_t delay) {
   if (away) {
@@ -645,7 +739,7 @@ void petTouch(bool down, int sx, int sy, uint32_t now) {
       }
     } else {  // follow the finger
       mode = LOOK;
-      lookDir = dirToward(sx, sy);
+      lookDir = petDirFrom((int)x, sx, sy);
     }
     return;
   }
@@ -675,8 +769,9 @@ void petTouch(bool down, int sx, int sy, uint32_t now) {
 void petUpdate(uint32_t now) {
   const float dt = lastStep ? (now - lastStep) / 1000.0f : 0;
   lastStep = now;
+  moveParts(dt, now);
   if (away) return;
-  const bool wantSleep = sleepy && (int32_t)(now - awakeUntil) >= 0;
+  const bool wantSleep = petSleepTime(now);
 
   // Animation frames (looks have no timing).
   if (lookDir < 0) {
@@ -708,7 +803,7 @@ void petUpdate(uint32_t now) {
           confetti(now, 10);
         } else if (gameX >= 0 && roll < 60 && skinFrames(skin, ACT_GAME)) {  // the game room: play a while
           enqueue(ACT_GAME);
-          walkTo(constrain(gameX - petW() / 2, minX(), maxX()), ACT_WALK, now);
+          walkTo(constrain(gameX - petW() / 2 - (mateSkin() >= 0 ? 16 : 0), minX(), maxX()), ACT_WALK, now);  // room for two
         } else if (roll < 65) {
           const int tx = random(minX(), maxX() + 1);
           if (abs(tx - (int)x) > 30) walkTo(tx, ACT_WALK, now);
@@ -736,7 +831,7 @@ void petUpdate(uint32_t now) {
       if (!wantSleep) {
         oneShot(ACT_WAKE, now);
       } else if ((int32_t)(now - nextFx) >= 0) {
-        spawn(Z_FX, x + petW() * 0.65f, petTop() + 26 - (inBed() ? BED_LIFT : 0), 7, -10, 2600, now);
+        petZAt((int)x, inBed() ? BED_LIFT : 0, now);
         nextFx = now + 1400;
       }
       break;
@@ -744,58 +839,61 @@ void petUpdate(uint32_t now) {
       break;
   }
   chatter(now);
-
-  // Particles.
-  for (auto &p : parts) {
-    if (!p.on) continue;
-    if ((int32_t)(now - p.until) >= 0) {
-      p.on = false;
-      continue;
-    }
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    if (p.kind == CONFETTI_FX && p.y > 100) p.on = false;
-  }
 }
 
-void petDraw(TFT_eSprite &band, uint32_t now) {
-  if (away) return;
+void petDrawPal(TFT_eSprite &band, const PalLook &l, uint32_t now) {
   const Canvas c{(uint16_t *)band.getPointer(), band.width(), band.height()};
-  const bool looking = lookDir >= 0;
-  const Act a = looking ? ACT_LOOK : act;
-  const int f = looking ? skinLookFrame(lookDir) : frame;
-  const bool flip = faceLeft && (a == ACT_WALK || a == ACT_CARRY);
-  const bool bed = inBed();
-  const int px = (int)x, py = petTop() - (bed ? BED_LIFT : 0);
-  skinDraw(skin, a, f, flip, c.p, c.w, c.h, px, py);
+  const Act a = l.act;
+  const bool flip = l.flip;
+  const int px = l.x, py = l.y;
+  uint32_t &fxAt = *l.fxAt;
+  skinDraw(l.skin, a, l.frame, flip, c.p, c.w, c.h, px, py);
 
   // Props on top, placed by the frame's anchor points.
-  const PetPoints p = skinPoints(skin, a, f, flip);
+  const PetPoints p = skinPoints(l.skin, a, l.frame, flip);
   const int s = PET_SCALE;
-  const uint8_t scarf = outfits[skin].scarf;
-  if (!skinNoScarf(skin) && (scarf == PK_ON || (scarf == PK_AUTO && cold))) putProp(c, PROP_SCARF, px + p.neckX * s, py + p.neckY * s, flip);
-  if (glassesOn(a)) drawGlasses(c, p, px, py);
-  const PropId h = petHatProp(skin, a);
+  const uint8_t scarf = outfits[l.skin].scarf;
+  if (!skinNoScarf(l.skin) && (scarf == PK_ON || (scarf == PK_AUTO && cold))) putProp(c, PROP_SCARF, px + p.neckX * s, py + p.neckY * s, flip);
+  if (glassesOn(l.skin, a)) drawGlasses(c, p, px, py);
+  const PropId h = petHatProp(l.skin, a);
   if (h != PROP_COUNT) putProp(c, h, px + p.headX * s, py + p.headY * s, flip);
   if (rain && a != ACT_SLEEP && h == PROP_COUNT && !sceneIndoors()) putProp(c, PROP_UMBRELLA, px + p.headX * s, py + (p.headY + 1) * s);
-  if (holding && a != ACT_CARRY && a != ACT_READ && a != ACT_SLEEP && a != ACT_EAT && a != ACT_DRINK)
+  if (l.letter && a != ACT_CARRY && a != ACT_READ && a != ACT_SLEEP && a != ACT_EAT && a != ACT_DRINK)
     putProp(c, PROP_ENVELOPE, px + p.handX * s, py + p.handY * s);
-  if (bed) sceneBedFront(c);  // tucked in
+  if (l.bedX >= 0) sceneBedFront(c, l.bedX);  // tucked in
   if (a == ACT_DRINK) {
     const int cx = px + p.midX * s, cy = py + p.midY * s;
     const int item = served >= 0 ? served : foodSoda();
     putProp(c, food(item).icon, cx, cy);
     const uint8_t tags = food(item).tags;
-    if ((tags & (FT_FIZZ | FT_HOT)) && (int32_t)(now - nextFx) >= 0) {
+    if ((tags & (FT_FIZZ | FT_HOT)) && (int32_t)(now - fxAt) >= 0) {
       if (tags & FT_FIZZ) spawn(FIZZ_FX, cx + random(-3, 6), cy - 10, random(-6, 7), -32, 650, now, random(2) ? C_TEXT : C_PINK);
       else spawn(FIZZ_FX, cx + random(-4, 5), cy - 12, random(-3, 4), -18, 900, now, C_DIM);  // steam
-      nextFx = now + (tags & FT_FIZZ ? 140 : 260);
+      fxAt = now + (tags & FT_FIZZ ? 140 : 260);
     }
   }
   if (a == ACT_DINE && served >= 0) {  // a little table in front, the dish on it
     const int tx = px + 16 * s, ty = py + 30 * s;
     putProp(c, PROP_TABLE, tx, ty);
     putProp(c, food(served).icon, tx, ty + 3);
+  }
+}
+
+void petDraw(TFT_eSprite &band, uint32_t now) {
+  const Canvas c{(uint16_t *)band.getPointer(), band.width(), band.height()};
+  if (!away) {
+    const bool looking = lookDir >= 0, bed = inBed();
+    PalLook l;
+    l.skin = skin;
+    l.act = looking ? ACT_LOOK : act;
+    l.frame = looking ? skinLookFrame(lookDir) : frame;
+    l.flip = faceLeft && (l.act == ACT_WALK || l.act == ACT_CARRY);
+    l.x = (int)x;
+    l.y = petTop() - (bed ? BED_LIFT : 0);
+    l.bedX = bed ? bedX : -1;
+    l.letter = holding;
+    l.fxAt = &nextFx;
+    petDrawPal(band, l, now);
   }
 
   for (auto &q : parts) {
@@ -814,6 +912,13 @@ void petDraw(TFT_eSprite &band, uint32_t now) {
 
 bool petTalking(uint32_t now) { return say[0] && (int32_t)(now - sayFrom) >= 0 && (int32_t)(now - sayUntil) < 0; }
 
+void petDrawName(TFT_eSprite &band, int s, int headX, int headY) {
+  const char *name = petName(s);
+  band.setTextSize(1);
+  const int w = band.textWidth(name);
+  outlinedText(band, name, constrain(headX - w / 2, 2, bandW - w - 2), max(1, headY - 20), 1, C_YELLOW);
+}
+
 void petDrawBubble(TFT_eSprite &band, uint32_t now) {
   if (away) return;
   const bool talking = petTalking(now);
@@ -825,6 +930,7 @@ void petDrawBubble(TFT_eSprite &band, uint32_t now) {
     drawBubble(band, say, headX, headY);
     return;
   }
+  if (mateTalking(now)) return;  // its bubble goes there
   const int want = craving();
   if (want >= 0 && mode != SLEEP && cravingBubble(now) && (act == ACT_IDLE || act == ACT_WALK || act == ACT_LOOK)) {
     // a thought bubble: two puffs up from the head, then a cloud with what it wants
@@ -839,10 +945,5 @@ void petDrawBubble(TFT_eSprite &band, uint32_t now) {
     putProp(c, f.icon, bx + 20, f.kind == FOOD_DISH ? by + 26 : by + 15);
     return;
   }
-  if ((int32_t)(now - nameUntil) < 0 || outfits[skin].tag == TAG_ALWAYS) {
-    const char *name = petName(skin);
-    band.setTextSize(1);
-    const int w = band.textWidth(name);
-    outlinedText(band, name, constrain(headX - w / 2, 2, bandW - w - 2), max(1, headY - 20), 1, C_YELLOW);
-  }
+  if ((int32_t)(now - nameUntil) < 0 || outfits[skin].tag == TAG_ALWAYS) petDrawName(band, skin, headX, headY);
 }

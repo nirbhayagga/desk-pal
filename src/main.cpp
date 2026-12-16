@@ -21,6 +21,7 @@
 #include "friends.h"
 #include "house.h"
 #include "letters.h"
+#include "mate.h"
 #include "messages.h"
 #include "netbg.h"
 #include "text.h"
@@ -795,6 +796,10 @@ static void tellAlarm(bool snooze) {  // the other board's rings too
   if (cfg.houseAlarm) house::tell(house::EV_ALARM, d, sizeof d);
 }
 
+static void touchPals(bool down, int x, int y, uint32_t now) {  // a finger is one pal's, not both's
+  if (!mateTouch(down, x, y, now)) petTouch(down, x, y, now);
+}
+
 // A tap on the band that isn't the food. Two in a row on the same spot: the pet walks there, or,
 // near either edge, out that side to the next room (for half an hour, then the setting again).
 static void bandTap(int x, int y, uint32_t now) {
@@ -815,11 +820,12 @@ static void bandTap(int x, int y, uint32_t now) {
     petSay("Alarm's off!", now, 3000);
     lastMin = -1;
   }
-  if (petAway()) {  // nobody's in: it's called over from the other board
-    if (!forThat) house::palTap(now);
+  const bool onMate = mateAt(x, y);
+  if (petAway()) {  // it's called over from the other board
+    if (!forThat && !onMate) house::palTap(now);
     return;
   }
-  const bool onPet = x >= petX() - 4 && x < petX() + 68;
+  const bool onPet = onMate || (x >= petX() - 4 && x < petX() + 68);
   if (now - lastAt > 450 || abs(x - lastX) > 40 || onPet) {
     lastAt = now, lastX = x;
     return;
@@ -1313,9 +1319,11 @@ static void drawBand(uint32_t now) {
   } else {
     sceneBandBack(canvas, now, !petEating(), !petDrinking());
     friendsDraw(canvas, now);
+    mateDraw(canvas, now);
     petDraw(canvas, now);
     sceneBandFront(cv, now);
     friendsDrawBubbles(canvas, now);
+    mateDrawBubble(canvas, now);
     petDrawBubble(canvas, now);
     pageTourBand(now);
     pushBand(now);
@@ -1433,6 +1441,10 @@ static void runCommand(char *cmd, uint32_t now) {
     lastMin = -1;
   } else if (sscanf(cmd, "skin %d", &a) == 1) {
     petSetSkin(a, now);
+  } else if (sscanf(cmd, "pair %d %d", &a, &b) == 2) {  // these two live together (pair 3 -1: 3 lives alone)
+    petPair(a, b);
+  } else if (!strncmp(cmd, "together", 8)) {  // something together now: 0 a drink, 1 play, 2 a hug, 3 talk
+    mateTogether(cmd[8] ? atoi(cmd + 8) : -1, now);
   } else if (sscanf(cmd, "act %d", &a) == 1) {
     petAct(a, now);
   } else if (sscanf(cmd, "talk %d", &a) == 1) {
@@ -1473,9 +1485,12 @@ static void runCommand(char *cmd, uint32_t now) {
   } else if (!strcmp(cmd, "touchsetup")) {
     touchSetupStart();
   } else if (!strcmp(cmd, "where")) {
-    Serial.printf("where: pet x %d, room %d, page %d, unread %d, newest message %lu, now %lu, touch setup %d/%d\n", petX(), (int)room,
+    Serial.printf("where: %s x %d, with %s x %d, room %d, page %d, unread %d, newest message %lu, now %lu, touch setup %d/%d\n", skinNick(petSkin()), petX(),
+                  mateSkin() < 0 ? "nobody" : skinNick(mateSkin()), mateX(), (int)room,
                   (int)page, messages::unread(), messages::count() ? (unsigned long)messages::head(0).time : 0UL,
                   (unsigned long)time(nullptr), tsu.step, tsu.phase);
+    for (int s = 0; s < skinCount(); s++)
+      if (friendsHas(s)) Serial.printf("where: visiting: %s\n", skinNick(s));
   } else if (!strcmp(cmd, "heart")) {
     appSendHeart();
   } else if (!strncmp(cmd, "remind ", 7)) {  // shows one now (for testing)
@@ -1574,9 +1589,9 @@ static void runCommand(char *cmd, uint32_t now) {
     } else if (a >= FOOD_X && b >= FOOD_Y) {
       foodTap(now);
     } else if (b >= BAND_Y) {  // like a finger: down, then the tap counts as it lifts
-      petTouch(true, a, b, now - 120);
+      touchPals(true, a, b, now - 120);
       bandTap(a, b, now);
-      petTouch(false, a, b, now);
+      touchPals(false, a, b, now);
     }
   } else if (!strcmp(cmd, "room auto")) {
     roomTest = roomHeld = -1;
@@ -1793,6 +1808,7 @@ void loop() {
     longDone = false;
     petHush();
     friendsHush();
+    mateHush();
     if (alarmOn) {
       alarmTouch = true;  // this touch is for the alarm
     } else if (screenOff || dark) {
@@ -1850,7 +1866,7 @@ void loop() {
     }
     if (onBar || onFood || onClock || longDone) touching = false;
   }
-  petTouch(touching, tx, ty, now);
+  touchPals(touching, tx, ty, now);
   if (petLetterTapped() && pendingLetter >= 0) {
     if (pendingLetter == PENDING_MSG) pageOpenMessage(messages::waiting(), now, false);
     else pageOpenLetter(pendingLetter, now, false);
@@ -1995,6 +2011,7 @@ void loop() {
   if (animLeft > 0 && shotStage == 0) {  // capturing: one stepped frame per loop
     petUpdate(animNow);
     friendsUpdate(animNow);
+    mateUpdate(animNow);
     drawBand(animNow);
     dumpRows(BAND_H);
     animNow += animStep;
@@ -2002,6 +2019,7 @@ void loop() {
   } else if (animLeft == 0) {
     petUpdate(now);
     friendsUpdate(now);
+    mateUpdate(now);
     if (now - lastFrame >= 40 && (!dark || shotStage == 1)) {  // about 25 frames a second
       lastFrame = now;
       drawBand(now);

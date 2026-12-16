@@ -100,8 +100,11 @@ void nextDoor() {
   if (mode() == PALS_EACH) {
     int of;
     const int r = rank(of);
-    for (int i = 0; i < 64; i++)
-      if (i % of != r) friends |= 1ULL << i;
+    for (int i = 0; i < 64; i++) {  // two who live together come as one
+      const int m = petMate(i);
+      if ((m >= 0 ? min(i, m) : i) % of != r) friends |= 1ULL << i;
+      if (m >= 0 && (out >> m & 1)) friends |= 1ULL << i;  // over there with the one it lives with
+    }
     friends |= out;
   }
   petSetNextDoor(friends, mode() == PALS_EACH ? out : 0);

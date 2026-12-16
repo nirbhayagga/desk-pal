@@ -5,6 +5,7 @@
 #include <string.h>
 #include "art.h"
 #include "pack.h"
+#include "mate.h"
 #include "pet.h"
 #include "theme.h"
 #include "skyline.h"
@@ -1426,7 +1427,8 @@ void sceneSet(const SkyInfo &s) {
 }
 
 bool sceneIndoors() { return room != nullptr; }
-int sceneBedX() { return info.room == ROOM_BEDROOM ? PETBED_X : -1; }
+// Its own bed, and one to the left of it for the one it lives with.
+int sceneBedX(int which) { return info.room == ROOM_BEDROOM ? PETBED_X - which * 76 : -1; }
 int sceneGameX() { return info.room == ROOM_GAME ? GAME_X : -1; }
 
 void scenePaint(const Canvas &c, int y0) {
@@ -1446,8 +1448,8 @@ void sceneFountains(uint32_t now) {
 }
 bool sceneFountainsOn(uint32_t now) { return (int32_t)(now - ftnUntil) < 0 && (int32_t)(now - ftnFrom) >= 0; }
 
-void sceneBedFront(const Canvas &c) {
-  if (info.room == ROOM_BEDROOM) putProp(c, PROP_PETBED_FRONT, PETBED_X, 92);
+void sceneBedFront(const Canvas &c, int x) {
+  if (info.room == ROOM_BEDROOM) putProp(c, PROP_PETBED_FRONT, x, 92);
 }
 
 void sceneBandBack(TFT_eSprite &band, uint32_t now, bool bowl, bool can) {
@@ -1580,7 +1582,10 @@ void sceneBandBack(TFT_eSprite &band, uint32_t now, bool bowl, bool can) {
   }
   if (d & DECO_POT) putProp(c, PROP_POTGOLD, room ? 160 : 236, 90);
   if (d & DECO_CAKE) putProp(c, PROP_CAKE, 236, 90);
-  if (info.room == ROOM_BEDROOM) putProp(c, PROP_PETBED_BACK, PETBED_X, 92);
+  if (info.room == ROOM_BEDROOM) {
+    if (mateSkin() >= 0) putProp(c, PROP_PETBED_BACK, sceneBedX(1), 92);
+    putProp(c, PROP_PETBED_BACK, PETBED_X, 92);
+  }
   if (bowl) putProp(c, skinPerson(petSkin()) ? PROP_BENTO : PROP_BOWL, 280, 92);  // people get a bento, not kibble
   if (can) putProp(c, PROP_CAN, 309, 80);
 }

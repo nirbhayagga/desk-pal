@@ -2457,17 +2457,20 @@ def pack_bytes(species, label, overrides=None, cities=(), art=False):
             blob += deflate(fr, frames[ref] if ref != 0xFFFF else None)
         offs.append(len(blob))
         struct.pack_into(f"<{len(offs)}I", blob, table_off, *offs)
-        lines = "\0".join(sp.get("lines", [])).encode("cp437") + b"\0"
+        # talks: {the other one's key: [(what this one says, the answer), ...]}, for two who live together
+        talks = [(f"{zlib.crc32(k.encode()):08x}", a, b) for k, two in sp.get("talks", {}).items() if k in species for a, b in two]
+        assert all(len(s) < 40 for t in talks for s in t), f"{key}: a line in talks is too long (39 letters at most)"
+        lines = "\0".join([*sp.get("lines", []), *(s for t in talks for s in t)]).encode("cp437") + b"\0"
         lines_off = len(blob)
         blob += lines
         while len(blob) % 4:
             blob.append(0)
-        recs.append((sp, entries, len(frames), anch_off, table_off, lines_off, len(sp.get("lines", [])), refs_off))
-    for i, (sp, entries, nfr, anch_off, table_off, lines_off, nlines, refs_off) in enumerate(recs):
+        recs.append((sp, entries, len(frames), anch_off, table_off, lines_off, len(sp.get("lines", [])), len(talks), refs_off))
+    for i, (sp, entries, nfr, anch_off, table_off, lines_off, nlines, ntalks, refs_off) in enumerate(recs):
         pal = [rgb565(c) for c in palette(sp)]
         flags = (1 if sp.get("no_scarf") else 0) | (2 if sp.get("kid") else 0)  # pack.h: 2 is a person
         rec = struct.pack("<24s12s16s16HBBBBHHIIIII", sp["name"].encode()[:23], sp["nick"].encode()[:11],
-                          sp.get("group", "Originals").encode()[:15], *pal, flags, 0, nlines,
+                          sp.get("group", "Originals").encode()[:15], *pal, flags, ntalks, nlines,
                           len(ACTS), nfr, 0, anch_off, table_off, lines_off, refs_off, zlib.crc32(keys[i].encode()))
         acts = b"".join(struct.pack("<HBB9H", first, count, 0, *(ms + [0] * (9 - len(ms)))) for first, count, ms in entries)
         acts += bytes(22 * (PACK_ACTS - len(entries)))

@@ -58,7 +58,7 @@ the daily check; "Check for a new version" still asks.
 **The pal on your desktop:** it leaves its room and walks along the taskbar (the Dock on a Mac) and the
 tops of your windows, the clock's too. It hops down from them, floats up on a balloon, goes along when you
 move the window it's on, and falls when you close it. It looks around, waves, says things, and sleeps at
-bedtime.
+bedtime. The one it lives with, if any, keeps the clock company meanwhile.
 
 | On the pal | Does |
 | --- | --- |

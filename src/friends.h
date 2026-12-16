@@ -17,3 +17,5 @@ bool friendsVisitFrom(int skin, int side, uint32_t now);  // the other board's p
 void friendsParty(uint32_t now, uint32_t ms, const char *const *lines, int nLines);
 void friendsEnd(uint32_t now);  // everyone waves and heads home
 bool friendsBusy();             // a visit or a party is on
+bool friendsHas(int skin);      // that one is here as a friend
+bool friendsTalking(uint32_t now);

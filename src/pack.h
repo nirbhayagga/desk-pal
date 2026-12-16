@@ -9,9 +9,10 @@
 //     u32 cities, u32 CRC-32 of the app's prop names (overrides apply only when it matches),
 //     char label[24] (at 36), u32 art (0: none)
 //   pet record (112 + 24 * 22 bytes): name[24], nick[12], group[16], u16 palette[16] (RGB565),
-//     u8 flags (1: no scarf, 2: a person), u8 0, u8 catchphrases, u8 animations, u16 frames, u16 0,
+//     u8 flags (1: no scarf, 2: a person), u8 talks, u8 catchphrases, u8 animations, u16 frames, u16 0,
 //     u32 anchors (int8 x 11 per frame), u32 frame table (u32 x frames+1: each frame is raw
-//     deflate of 32x38 4-bit pixels), u32 catchphrases (NUL-separated, code page 437),
+//     deflate of 32x38 4-bit pixels), u32 catchphrases (NUL-separated, code page 437; then three
+//     strings per talk with a certain other pal: that one's id in hex, the first line, its answer),
 //     u32 references (u16 per frame: the frame it was compressed against, 0xFFFF for none;
 //     always an earlier frame), u32 id (CRC-32 of the generator's key for it: names and outfits
 //     are saved under it, so they survive a pack with pets added or in a different order),
@@ -39,7 +40,7 @@ struct Anim {
 struct Pet {
   char name[24], nick[12], group[16];
   uint16_t pal[16];
-  uint8_t flags, pad, lines, acts;
+  uint8_t flags, talks, lines, acts;
   uint16_t frames, pad2;
   uint32_t anch, table, text, refs, id;
   Anim anims[24];
@@ -72,6 +73,7 @@ const uint8_t *frame(int pet, int index, size_t &len);  // compressed
 int frameRef(int pet, int index);                       // the frame it's compressed against, or -1
 const int8_t *anchors(int pet, int index);              // 11 values
 const char *line(int pet, int k);                       // catchphrase k (code page 437)
+bool talk(int pet, int k, uint32_t &with, const char *&first, const char *&reply);  // what it says to a certain other one
 bool propOverride(int id, uint8_t &w, uint8_t &h, int8_t &ax, int8_t &ay, const uint8_t *&px);
 int cities();
 const City &city(int i);

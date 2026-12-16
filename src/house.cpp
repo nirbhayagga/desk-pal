@@ -34,7 +34,8 @@ constexpr size_t MAX_BODY = 1300;       // fits one Wi-Fi packet with the lock a
 constexpr uint32_t LOST_MS = 45000;     // longer than the board ever stops for a download
 
 // S_PETS: names and outfits, in eight parts by pet id, so each fits a packet.
-enum Section : uint8_t { S_HOUSE, S_ME, S_PLACE, S_HABITS, S_SETS, S_REM, S_LETTERS, S_PETS, S_COUNT = S_PETS + 8 };
+// New ones go last, so a board that hasn't been updated yet still knows the rest.
+enum Section : uint8_t { S_HOUSE, S_ME, S_PLACE, S_HABITS, S_SETS, S_REM, S_LETTERS, S_PETS, S_PAIRS = S_PETS + 8, S_COUNT };
 enum Type : uint8_t { T_HELLO = 1, T_WANT, T_SECTION, T_EVENT, T_ACK, T_BYE };
 enum : uint8_t { F_SETTLED = 1, F_TAKING = 2, F_DARK = 4, F_PAL = 8, F_FIXED = 16, F_COMPUTER = 32 };
 
@@ -174,6 +175,16 @@ void build(int s, JsonDocument &d) {
         if (messages::head(k).opened) m.add(messages::head(k).time);
       break;
     }
+    case S_PAIRS: {
+      JsonArray a = d["w"].to<JsonArray>();
+      for (int i = 0; i < skinCount() && i < 64; i++)
+        if (petMate(i) > i) {  // in the same order everywhere: by id
+          const uint32_t x = skinId(i), y = skinId(petMate(i));
+          a.add(min(x, y));
+          a.add(max(x, y));
+        }
+      break;
+    }
     default: {
       JsonArray a = d["p"].to<JsonArray>();
       for (int i = 0; i < skinCount() && i < 64; i++) {
@@ -238,6 +249,11 @@ bool customized(int s) {
       {"bed", "wake", "night", "friends", "talk", "es", "hi", "crave"},
   };
   if (s == S_REM) return reminders::count() > 0;
+  if (s == S_PAIRS) {
+    for (int i = 0; i < skinCount() && i < 64; i++)
+      if (petMate(i) >= 0) return true;
+    return false;
+  }
   if (s >= S_PETS) {
     for (int i = 0; i < skinCount() && i < 64; i++)
       if ((int)(skinId(i) % 8) == s - S_PETS && petChanged(i)) return true;
@@ -264,10 +280,11 @@ void startTracking() {
   tracking = true;
   Preferences p;
   p.begin("house", true);
-  const bool have = p.getBytesLength("v") == sizeof mine && p.getBytes("v", mine, sizeof mine) == sizeof mine;
+  const size_t n = p.getBytesLength("v");  // an older build saved fewer sections
+  const size_t had = n <= sizeof mine && n % sizeof(Digest) == 0 && p.getBytes("v", mine, n) == n ? n / sizeof(Digest) : 0;
   p.end();
-  if (have) return;  // changes since then (made while it was off the house) show up as edits
-  for (int s = 0; s < S_COUNT; s++) mine[s] = {customized(s) ? 1u : 0u, hashOf(s)};
+  if (had == S_COUNT) return;  // changes since then (made while it was off the house) show up as edits
+  for (int s = had; s < S_COUNT; s++) mine[s] = {customized(s) ? 1u : 0u, hashOf(s)};
   saveState();
 }
 
@@ -293,6 +310,17 @@ void apply(int s, JsonDocument &d, uint32_t ver, uint32_t now) {
       for (JsonVariant x : d["visit"].as<JsonArray>())
         if (const int i = skinOf(x.as<uint32_t>()); i >= 0) v |= 1ULL << i;
       if (h != petHomeSet() || v != petVisitSet()) petSetSets(h, v);
+      break;
+    }
+    case S_PAIRS: {
+      int8_t with[64];
+      memset(with, -1, sizeof with);
+      JsonArray a = d["w"];
+      for (size_t k = 0; k + 1 < a.size(); k += 2) {
+        const int x = skinOf(a[k].as<uint32_t>()), y = skinOf(a[k + 1].as<uint32_t>());
+        if (x >= 0 && y >= 0) with[x] = y, with[y] = x;
+      }
+      petSetMates(with);
       break;
     }
     case S_LETTERS:
@@ -420,6 +448,8 @@ void pull(const Peer &p) {
     if (skip[s].ver == d.ver && skip[s].hash == d.hash) continue;
     if (wanted(s, d, p)) mask |= 1u << s;
   }
+  if (!(p.hello.flags & F_TAKING))  // an older build's board has nothing to say about the rest
+    for (int s = p.hello.sections; s < S_COUNT; s++) taking &= ~(1u << s);
   if (mask) sendPeer(p, T_WANT, &mask, sizeof mask);
 }
 

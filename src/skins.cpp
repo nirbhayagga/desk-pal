@@ -70,6 +70,15 @@ const char *skinGroup(int s) { return assets::pet(s).group; }
 uint32_t skinId(int s) { return assets::pet(s).id; }
 int skinLines(int s) { return assets::pet(s).lines; }
 const char *skinLine(int s, int k) { return assets::line(s, k); }
+bool skinTalk(int s, int with, const char *&first, const char *&reply) {
+  const uint32_t id = skinId(with);
+  uint32_t w;
+  int n = 0, pick = -1;
+  const char *a, *b;
+  for (int k = 0; assets::talk(s, k, w, a, b); k++)
+    if (w == id && random(++n) == 0) pick = k;
+  return pick >= 0 && assets::talk(s, pick, w, first, reply);
+}
 int skinW() { return PX_W * PET_SCALE; }
 int skinH() { return PX_H * PET_SCALE; }
 bool skinNoScarf(int s) { return assets::pet(s).flags & 1; }

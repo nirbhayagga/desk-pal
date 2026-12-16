@@ -37,4 +37,5 @@ const char *skinGroup(int skin);  // "Originals", or a series name for the pack'
 uint32_t skinId(int skin);        // stays the same across packs (names and outfits are saved under it)
 int skinLines(int skin);          // its own catchphrases
 const char *skinLine(int skin, int k);
+bool skinTalk(int skin, int with, const char *&first, const char *&reply);  // one of its own talks with that one, if it has any
 uint32_t skinVerify();  // serial "pack verify": decodes every frame, returns a CRC-32 of them all

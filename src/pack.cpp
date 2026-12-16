@@ -154,12 +154,24 @@ const int8_t *assets::anchors(int p, int index) {
   return (const int8_t *)(base + pt.anch + constrain(index, 0, pt.frames - 1) * 11);
 }
 
-const char *assets::line(int p, int k) {
-  const Pet &pt = pet(p);
-  if (k < 0 || k >= pt.lines) return "";
-  const char *s = (const char *)base + pt.text;
+static const char *skipTo(const char *s, int k) {
   while (k--) s += strlen(s) + 1;
   return s;
+}
+
+const char *assets::line(int p, int k) {
+  const Pet &pt = pet(p);
+  return k < 0 || k >= pt.lines ? "" : skipTo((const char *)base + pt.text, k);
+}
+
+bool assets::talk(int p, int k, uint32_t &with, const char *&first, const char *&reply) {
+  const Pet &pt = pet(p);
+  if (k < 0 || k >= pt.talks) return false;
+  const char *s = skipTo((const char *)base + pt.text, pt.lines + 3 * k);
+  with = strtoul(s, nullptr, 16);
+  first = skipTo(s, 1);
+  reply = skipTo(s, 2);
+  return true;
 }
 
 int assets::cities() { return u16(26); }
