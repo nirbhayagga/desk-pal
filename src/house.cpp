@@ -348,7 +348,7 @@ void apply(int s, JsonDocument &d, uint32_t ver, uint32_t now) {
           if ((p["i"] | 0u) != skinId(i)) continue;
           toScreen(p["n"] | "", name, sizeof name);
           toScreen(p["c"] | "", calls, sizeof calls);
-          o.hat = (p["o"][0] | 0) % HP_COUNT;
+          o.hat = (p["o"][0] | 0) % petHatPicks();
           o.scarf = (p["o"][1] | 0) % PK_COUNT;
           o.shades = (p["o"][2] | 0) % PK_COUNT;
           o.tag = (p["o"][3] | 0) % TAG_COUNT;

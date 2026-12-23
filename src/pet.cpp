@@ -10,6 +10,7 @@
 #include "defaults.h"
 #include "food.h"
 #include "mate.h"
+#include "pack.h"
 #include "scene.h"
 #include "settings.h"
 #include "sound.h"
@@ -330,7 +331,7 @@ void petBegin(int y, int w) {
     petKey(key, 'o', i);
     const size_t n = p.getBytesLength(key);  // older versions saved fewer fields
     if (n && n <= sizeof(Outfit)) p.getBytes(key, &outfits[i], n);
-    if (outfits[i].hat >= HP_COUNT) outfits[i].hat = HP_AUTO;
+    if (outfits[i].hat >= petHatPicks()) outfits[i].hat = HP_AUTO;
     petKey(key, 'n', i);
     if (p.isKey(key)) snprintf(names[i], sizeof names[i], "%s", p.getString(key).c_str());
     petKey(key, 'h', i);
@@ -718,8 +719,18 @@ void petSetOutfit(int s, const Outfit &o, uint32_t now) {
   awakeUntil = now + 60000;  // wakes up to show it off
 }
 
+int petHatPicks() { return HP_COUNT + assets::extraCount(assets::EX_HAT); }
+const char *petHatName(int pick) {
+  const int e = pick >= HP_COUNT ? assets::extraNth(assets::EX_HAT, pick - HP_COUNT) : -1;
+  return e >= 0 ? assets::extra(e).label : "";
+}
+
 PropId petHatProp(int s, Act a) {
   if (a == ACT_PARTY || a == ACT_WIN) return PROP_COUNT;  // they bring their own hats
+  if (petOutfit(s).hat >= HP_COUNT) {  // one the pack adds
+    const int e = assets::extraNth(assets::EX_HAT, petOutfit(s).hat - HP_COUNT);
+    if (e >= 0) return propExtra(e);
+  }
   switch (petOutfit(s).hat) {
     case HP_NONE: return PROP_COUNT;
     case HP_SANTA: return PROP_SANTA;

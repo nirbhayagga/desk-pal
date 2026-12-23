@@ -86,6 +86,8 @@ struct Outfit {
 };
 Outfit petOutfit(int skin);
 void petSetOutfit(int skin, const Outfit &o, uint32_t now);
+int petHatPicks();                   // HP_COUNT, and the hats the pack adds after them
+const char *petHatName(int pick);    // "" for the app's own (pages.cpp names those)
 PropId petHatProp(int skin, Act a);  // what this pet wears on its head right now (PROP_COUNT: nothing)
 
 constexpr int PET_NAME_MAX = 10;

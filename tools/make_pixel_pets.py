@@ -2367,6 +2367,7 @@ def rgb565(c):
     return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
 
 
+EXTRAS = []  # dishes, drinks and hats a pack adds: (kind 0-2, tags, label, name, (w, h, ax, ay, rows)); tools/prop_art.py
 PROP_OVERRIDES = {}  # prop name -> function, like PROPS; only for a pack (tools/mine/pets_mine.py sets these)
 PACK_ACTS = 24        # room for more animations without changing the format
 FALLBACK = "polar_bear"
@@ -2508,7 +2509,8 @@ def pack_bytes(species, label, overrides=None, cities=(), art=False):
     if art:  # u32 skyline, u8 rooms, 3 bytes 0, u32 per room; each one raw, read straight from flash
         art_off = len(blob)
         blob += bytes(8 + 4 * len(ROOMS))
-        struct.pack_into("<IBB", blob, art_off, len(blob), len(ROOMS), 1)  # 1: each room has its RoomArt
+        blob += bytes(4 if EXTRAS else 0)  # where the extras are
+        struct.pack_into("<IBBB", blob, art_off, len(blob), len(ROOMS), 1, len(EXTRAS))  # 1: each room has its RoomArt
         blob += skyline_bytes()
         for i, (name, fn) in enumerate(ROOMS.items()):
             struct.pack_into("<I", blob, art_off + 8 + 4 * i, len(blob))
@@ -2517,6 +2519,17 @@ def pack_bytes(species, label, overrides=None, cities=(), art=False):
             blob += px + bytes([*glass, *lamp, *(scr[0] if scr else (0, 0, 0, 0)), *(v for c in day for v in c), *(v for c in night for v in c)])
             while len(blob) % 4:
                 blob.append(0)
+        if EXTRAS:
+            assert len(EXTRAS) <= 24, "a pack takes 24 extras at most"
+            pix = []
+            for *_, (ew, eh, eax, eay, erows) in EXTRAS:
+                pix.append(len(blob))
+                blob += bytes(v for r in erows for v in r)
+            while len(blob) % 4:
+                blob.append(0)
+            struct.pack_into("<I", blob, art_off + 8 + 4 * len(ROOMS), len(blob))
+            for eoff, (ekind, etags, elabel, ename, (ew, eh, eax, eay, erows)) in zip(pix, EXTRAS):
+                blob += struct.pack("<BBBBbb2xI20s32s", ekind, etags, ew, eh, eax, eay, eoff, elabel.encode("cp437")[:19], ename.encode("cp437")[:31])
     props_hash = zlib.crc32(",".join(names).encode())
     struct.pack_into("<4sHHII", blob, 0, b"CYDP", 2, len(keys), len(blob), 0)
     struct.pack_into("<IIHHII24sI", blob, 16, HDR, props_off, len(ov), len(cities), cities_off, props_hash, label.encode()[:23], art_off)
@@ -2615,6 +2628,12 @@ def add_drawn_props(folder: Path):
     PROP_OVERRIDES.update(prop_art.overrides(folder, sys.modules[__name__]))
 
 
+def add_extras(folder: Path):
+    """New dishes, drinks and hats drawn in Aseprite: folder/<name>.aseprite with <name>.json (tools/prop_art.py)."""
+    import prop_art
+    EXTRAS.extend(prop_art.extras(folder, sys.modules[__name__]))
+
+
 def add_drawn_rooms(folder: Path):
     """Rooms drawn in Aseprite: folder/<room>.aseprite (tools/room_art.py). They go in the pack with their colors."""
     import room_art
@@ -2649,7 +2668,9 @@ if __name__ == "__main__":
         add_drawn(here.parent / "pals")
         add_drawn_props(here.parent / "props")
         add_drawn_rooms(here.parent / "rooms")
+        add_extras(here.parent / "extras")
         if mine:
+            add_extras(here / "mine" / "extras")
             add_drawn(here / "mine" / "pals")
             add_drawn_props(here / "mine" / "props")
             add_drawn_rooms(here / "mine" / "rooms")

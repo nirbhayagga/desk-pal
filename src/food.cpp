@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include "defaults.h"
+#include "pack.h"
 #include "settings.h"
 
 namespace {
@@ -27,7 +28,22 @@ const FoodItem ITEMS[] = {
     {"Jamaica", "agua de jamaica", PROP_K_JAMAICA, FOOD_DRINK, FT_MEX | FT_COLD},
     {"Hot cocoa", "hot cocoa", PROP_K_COCOA, FOOD_DRINK, FT_HOT},
 };
-constexpr int N = sizeof ITEMS / sizeof ITEMS[0];
+constexpr int OWN = sizeof ITEMS / sizeof ITEMS[0], PER_KIND = 24;  // 24: what fits on a menu page
+FoodItem all[OWN + assets::EXTRA_MAX];
+int N = 0;
+
+// The app's own, then the dishes and drinks the pack adds (pack.h extras), as long as the menu has room.
+void gather() {
+  if (N) return;
+  int kinds[2] = {};
+  for (const FoodItem &f : ITEMS) all[N++] = f, kinds[f.kind]++;
+  for (int i = 0; i < assets::extras(); i++) {
+    const assets::Extra &e = assets::extra(i);
+    if (e.kind > assets::EX_DRINK || kinds[e.kind] >= PER_KIND) continue;
+    kinds[e.kind]++;
+    all[N++] = {e.label, e.name[0] ? e.name : e.label, propExtra(i), e.kind == assets::EX_DISH ? FOOD_DISH : FOOD_DRINK, e.tags};
+  }
+}
 
 int want = -1;
 uint32_t wantFrom = 0, wantUntil = 0, nextWant = 0;
@@ -35,9 +51,9 @@ bool started = false;
 constexpr uint32_t MIN = 60000UL, HOUR = 60 * MIN;
 
 int pickCraving(bool hot, bool cold, uint8_t culture) {
-  int w[N], total = 0;
+  int w[OWN + assets::EXTRA_MAX], total = 0;
   for (int i = 0; i < N; i++) {
-    const uint8_t t = ITEMS[i].tags;
+    const uint8_t t = all[i].tags;
     int k = 2;
     if (((culture & HOL_MEXICAN) && (t & FT_MEX)) || ((culture & HOL_INDIAN) && (t & FT_INDIAN))) k += 8;
     if (hot && (t & FT_COLD)) k += 3;
@@ -54,18 +70,26 @@ int pickCraving(bool hot, bool cold, uint8_t culture) {
 
 }  // namespace
 
-int foodCount() { return N; }
-const FoodItem &food(int i) { return ITEMS[constrain(i, 0, N - 1)]; }
+int foodCount() {
+  gather();
+  return N;
+}
+const FoodItem &food(int i) {
+  gather();
+  return all[constrain(i, 0, N - 1)];
+}
 
 int foodIndex(FoodKind k, int n) {
+  gather();
   for (int i = 0; i < N; i++)
-    if (ITEMS[i].kind == k && n-- == 0) return i;
+    if (all[i].kind == k && n-- == 0) return i;
   return -1;
 }
 
 int foodKindCount(FoodKind k) {
+  gather();
   int c = 0;
-  for (const FoodItem &f : ITEMS) c += f.kind == k;
+  for (int i = 0; i < N; i++) c += all[i].kind == k;
   return c;
 }
 
@@ -86,6 +110,7 @@ void cravingsUpdate(uint32_t now, bool awake, bool hot, bool cold, uint8_t cultu
     nextWant = now + random(3 * 60, 6 * 60) * MIN;
   }
   if (want < 0 && (int32_t)(now - nextWant) >= 0) {
+    gather();
     want = pickCraving(hot, cold, culture);
     wantFrom = now;
     wantUntil = now + 90 * MIN;
@@ -107,6 +132,7 @@ bool cravingServed(int item, uint32_t now) {
 
 void cravingSet(int item, uint32_t now) {
   started = true;
+  gather();
   want = item >= 0 && item < N ? item : -1;
   wantFrom = now;
   wantUntil = now + 90 * MIN;

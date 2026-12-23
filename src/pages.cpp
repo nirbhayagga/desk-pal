@@ -379,7 +379,7 @@ void drawOutfit(int y0) {
   char t[32];
   snprintf(t, sizeof t, "%s's outfit", petName(sk));
   title(y0, t, "Auto: holidays, weather");
-  stepper(y0, 0, "Hat", HAT_NAMES[o.hat]);
+  stepper(y0, 0, "Hat", o.hat < HP_COUNT ? HAT_NAMES[o.hat] : petHatName(o.hat));
   stepper(y0, 1, "Scarf", skinNoScarf(sk) ? "None" : PICK_NAMES[o.scarf], skinNoScarf(sk));
   stepper(y0, 2, "Shades", PICK_NAMES[o.shades]);
   stepper(y0, 3, "Name", TAG_NAMES[o.tag]);
@@ -866,7 +866,7 @@ void step(int row, int dir, int count, uint32_t now) {
       const int sk = petSkin();
       Outfit o = petOutfit(sk);
       auto turn = [dir](uint8_t &v, int n) { v = (v + dir + n) % n; };
-      if (row == 0) turn(o.hat, HP_COUNT);
+      if (row == 0) turn(o.hat, petHatPicks());
       else if (row == 1 && !skinNoScarf(sk)) turn(o.scarf, PK_COUNT);
       else if (row == 2) turn(o.shades, PK_COUNT);
       else if (row == 3) turn(o.tag, TAG_COUNT);

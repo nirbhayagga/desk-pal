@@ -77,6 +77,18 @@ bool valid(const uint8_t *p, size_t avail) {
       memcpy(&room, p + art + 8 + i * 4, 4);
       if (room + 160u * 120 / 2 + (p[art + 5] & 1 ? 106u : 0u) > total) return false;
     }
+    if (p[art + 6]) {  // extras
+      uint32_t ex;
+      const size_t at = art + 8 + p[art + 4] * 4u;
+      if (p[art + 6] > assets::EXTRA_MAX || at + 4 > total) return false;
+      memcpy(&ex, p + at, 4);
+      if (ex + p[art + 6] * sizeof(assets::Extra) > total) return false;
+      for (int i = 0; i < p[art + 6]; i++) {
+        assets::Extra e;
+        memcpy(&e, p + ex + i * sizeof e, sizeof e);
+        if (e.kind > assets::EX_HAT || !e.w || !e.h || e.px + (size_t)e.w * e.h > total || e.label[19] || e.name[31]) return false;
+      }
+    }
   }
   return true;
 }
@@ -178,6 +190,26 @@ int assets::cities() { return u16(26); }
 const assets::City &assets::city(int i) { return *(const City *)(base + u32(28) + constrain(i, 0, cities() - 1) * sizeof(City)); }
 const uint8_t *assets::citySky(int i) { return base + city(i).sky; }
 const uint8_t *assets::vegasSky() { return u32(60) && u32(u32(60)) ? base + u32(u32(60)) : nullptr; }
+int assets::extras() {
+  const uint32_t art = u32(60);
+  return art ? base[art + 6] : 0;
+}
+const assets::Extra &assets::extra(int i) {
+  const uint32_t art = u32(60);
+  return *(const Extra *)(base + u32(art + 8 + base[art + 4] * 4) + i * sizeof(Extra));
+}
+const uint8_t *assets::extraPx(int i) { return base + extra(i).px; }
+int assets::extraNth(uint8_t kind, int n) {
+  for (int i = 0, c = extras(); i < c; i++)
+    if (extra(i).kind == kind && n-- == 0) return i;
+  return -1;
+}
+int assets::extraCount(uint8_t kind) {
+  int k = 0;
+  for (int i = 0, c = extras(); i < c; i++) k += extra(i).kind == kind;
+  return k;
+}
+
 const uint8_t *assets::roomArt(int i) {
   const uint32_t art = u32(60);
   return art && (base[art + 5] & 1) && i >= 0 && i < base[art + 4] ? base + u32(art + 8 + i * 4) + 160 * 120 / 2 : nullptr;

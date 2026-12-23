@@ -16,11 +16,19 @@ void init() {
 
 void putProp(const Canvas &c, PropId id, int x, int y, bool flip, int scale) {
   if (!ready) init();
-  PropImg im = PROPS[id];
+  if (id == PROP_COUNT) return;
+  if (id > PROP_COUNT && id - PROP_COUNT - 1 >= assets::extras()) return;
+  PropImg im;
+  if (id > PROP_COUNT) {  // something the pack adds (propExtra)
+    const assets::Extra &e = assets::extra(id - PROP_COUNT - 1);
+    im = {e.w, e.h, e.ax, e.ay, assets::extraPx(id - PROP_COUNT - 1)};
+  } else {
+    im = PROPS[id];
+  }
   uint8_t w, h;
   int8_t ax, ay;
   const uint8_t *px;
-  if (assets::propOverride(id, w, h, ax, ay, px)) im = {w, h, ax, ay, px};  // the pack's own version
+  if (id < PROP_COUNT && assets::propOverride(id, w, h, ax, ay, px)) im = {w, h, ax, ay, px};  // the pack's own version
   for (int r = 0; r < im.h; r++) {
     const uint8_t *row = im.px + r * im.w;
     for (int col = 0; col < im.w; col++) {

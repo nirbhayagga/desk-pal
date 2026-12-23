@@ -29,5 +29,6 @@ struct Canvas {
 };
 
 // Draws a prop at `scale` with its anchor pixel's top-left corner at (x, y); flip mirrors it around the anchor.
+inline PropId propExtra(int i) { return (PropId)(PROP_COUNT + 1 + i); }  // the pack's i-th extra (pack.h), for putProp
 void putProp(const Canvas &c, PropId id, int x, int y, bool flip = false, int scale = 2);
 void propBlink(bool phase);  // swaps the two blinking colors (tree lights, candles, the pumpkin's face)

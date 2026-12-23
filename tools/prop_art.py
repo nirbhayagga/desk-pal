@@ -10,6 +10,18 @@ dot: the pixel the board puts at the spot it places the thing, such as the top o
 a hat). It uses the props' own 38 colors; color 0 is see-through. The canvas can be any size up to
 255 x 255, and only the drawn part counts.
 
+Something new, that the app doesn't have yet:
+
+    python3 -I -B tools/prop_art.py new dish pho DIR      DIR/pho.aseprite and pho.json, to start from
+    python3 -I -B tools/prop_art.py new drink matcha DIR
+    python3 -I -B tools/prop_art.py new hat beret DIR
+
+It starts as a copy of one of the app's, with the anchor where it belongs. The .json has its name
+on the menu ("label"), in a sentence ("name": "Mmm, pho!"), and for food what it goes with
+("tags": any of mexican, indian, cold, hot, fizzy; a pal craves hot things on cold days). Put both
+files in extras/ (the public build) or tools/mine/extras/ (only yours): a dish and a drink show up
+on the menu, a hat in Dress up. A pack takes 24 extras, and a menu page 24 dishes or drinks.
+
 A drawn prop takes the place of the app's one of the same name: props/<name>.aseprite (in the
 public build) or tools/mine/props/<name>.aseprite (only in yours). The next build puts it in the
 pack (make_pixel_pets.py pack).
@@ -194,6 +206,65 @@ def overrides(folder: Path, M):
     return out
 
 
+KINDS = {"dish": (0, "d_ramen"), "drink": (1, "k_boba"), "hat": (2, "party")}  # kind: its number, and what a new one starts from
+TAGS = {"mexican": 1, "indian": 2, "cold": 4, "hot": 8, "fizzy": 16}
+
+
+def new(kind, name, out: Path, M):
+    import json
+    if kind not in KINDS:
+        sys.exit(f"a new one is a {', a '.join(KINDS)}")
+    if name in M.all_props():
+        sys.exit(f"the app has a prop called {name!r} already: redraw that one (export), or pick another name")
+    tmp = out / ".start"
+    export(tmp, M, [KINDS[kind][1]])
+    out.mkdir(parents=True, exist_ok=True)
+    (tmp / f"{KINDS[kind][1]}.aseprite").replace(out / f"{name}.aseprite")
+    (tmp / "props.txt").unlink()
+    tmp.rmdir()
+    label = name.replace("_", " ").capitalize()
+    meta = {"kind": kind, "label": label}
+    if kind != "hat":
+        meta.update(name=label.lower(), tags=[])
+    (out / f"{name}.json").write_text(json.dumps(meta, indent=1) + "\n")
+    print(f"{out}/{name}.aseprite and {name}.json: a copy of {KINDS[kind][1]} to draw over")
+
+
+def extras(folder: Path, M):
+    """[(kind, tags, label, name, prop)] for make_pixel_pets.EXTRAS; exits with what's wrong."""
+    import json
+    out = []
+    for path in sorted(folder.glob("*.ase*")) if folder.is_dir() else []:
+        meta_path = path.with_suffix(".json")
+        if not meta_path.exists():
+            sys.exit(f"{path}: it needs {meta_path.name} next to it (prop_art.py new makes both)")
+        try:
+            meta = json.loads(meta_path.read_text())
+        except ValueError as e:
+            sys.exit(f"{meta_path}: {e}")
+        kind = meta.get("kind")
+        label, name = str(meta.get("label") or path.stem.replace("_", " ").capitalize()), str(meta.get("name") or "")
+        wrong = [t for t in meta.get("tags", []) if t not in TAGS]
+        problems = []
+        if kind not in KINDS:
+            problems.append(f'"kind" is one of {", ".join(KINDS)}')
+        if wrong:
+            problems.append(f'"tags" can be {", ".join(TAGS)}; not {", ".join(map(str, wrong))}')
+        if len(label) > 19 or len(name) > 31:
+            problems.append('"label" is 19 letters at most, "name" 31')
+        try:
+            (label + name).encode("cp437")
+        except UnicodeEncodeError:
+            problems.append("the board doesn't have one of the letters in its label or name")
+        prop, more = load(path, M)
+        problems += more
+        if problems:
+            sys.exit(f"{path} can't go in the pack:\n  " + "\n  ".join(problems))
+        out.append((KINDS[kind][0], sum(TAGS[t] for t in meta.get("tags", [])), label, name, prop))
+        print(f"new {kind} {label}: {prop[0]} x {prop[1]}")
+    return out
+
+
 def png(path: Path, w, h, rgb):
     raw = b"".join(b"\x00" + bytes(rgb[y * w * 3:(y + 1) * w * 3]) for y in range(h))
     chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
@@ -222,10 +293,12 @@ if __name__ == "__main__":
         sys.exit("no tools/mine/pets_mine.py")
     if len(a) >= 2 and a[0] == "export":
         export(Path(a[1]), M, a[2:])
+    elif len(a) >= 4 and a[0] == "new":
+        new(a[1], a[2], Path(a[3]), M)
     elif len(a) >= 2 and a[0] == "check":
         p = Path(a[1])
-        if p.stem not in M.all_props():
-            sys.exit(f"{p}: there's no prop called {p.stem!r}. The names: {' '.join(M.all_props())}")
+        if p.stem not in M.all_props() and not p.with_suffix(".json").exists():
+            sys.exit(f"{p}: there's no prop called {p.stem!r}, and no {p.stem}.json for something new. The names: {' '.join(M.all_props())}")
         prop, problems = load(p, M)
         if problems:
             sys.exit(f"{p} can't go in the pack:\n  " + "\n  ".join(problems))

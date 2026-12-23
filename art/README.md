@@ -126,3 +126,29 @@ python3 -I -B tools/room_art.py check tools/mine/rooms/bedroom.aseprite --previe
 
 The next `pio run` puts it in the pack. A board needs this version of the app or a later one to
 show a redrawn room's own colors.
+
+# Adding a new dish, drink or hat
+
+Something the app doesn't have yet needs no code either. Start one from a copy of the app's:
+
+```sh
+python3 -I -B tools/prop_art.py new dish pho tools/mine/extras
+python3 -I -B tools/prop_art.py new drink matcha tools/mine/extras
+python3 -I -B tools/prop_art.py new hat beret tools/mine/extras
+```
+
+That makes `pho.aseprite` (draw over it; the anchor dot is already where a dish's goes) and
+`pho.json`:
+
+```json
+{"kind": "dish", "label": "Pho", "name": "pho", "tags": ["hot"]}
+```
+
+- `label`: its name on the menu, or in Dress up for a hat (19 letters at most).
+- `name`: how a pal says it ("Mmm, pho!").
+- `tags`: any of `mexican`, `indian`, `cold`, `hot`, `fizzy`. Pals crave hot things on cold days,
+  cold ones on hot days, and a holiday's food on that holiday.
+
+Files in `extras/` go in the public build, those in `tools/mine/extras/` only in yours. Dishes and
+drinks show up on the menu after the app's own, and hats at the end of the Hat list in Dress up. A
+pack takes 24 of these, and a menu page shows 24 dishes or drinks.

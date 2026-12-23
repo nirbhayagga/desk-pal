@@ -23,7 +23,8 @@
 //     4-bit skyline classes, raw, as in skyline.h), then up to 16 class colors: u8 class, u8 r, g, b,
 //     u8 day and night mix (0-255), u16 0
 //   art (8 + 4 * rooms bytes): u32 the Las Vegas skyline (as a city's), u8 rooms, u8 flags (1: each room
-//     has its RoomArt), 2 bytes 0, then u32 per room (160x120 4-bit room classes, raw, in rooms.h's
+//     has its RoomArt), u8 extras (then a u32 after the rooms' points at that many 64-byte Extra
+//     records: dishes, drinks and hats the pack adds), u8 0, then u32 per room (160x120 4-bit room classes, raw, in rooms.h's
 //     order; with flag 1, followed by its 106-byte RoomArt as in rooms.h: where its window, lamp and
 //     game screen are, and its 16 day and night colors, so a redrawn room brings its own). A built-in
 //     pack has none: the sky goes without buildings and the pal stays outside.
@@ -65,6 +66,20 @@ struct City {
 } __attribute__((packed));
 static_assert(sizeof(City) == 176, "pack.h city records are 176 bytes");
 
+// Something the pack adds to the app's own: a dish or a drink for the menu, or a hat to dress up in.
+enum ExtraKind : uint8_t { EX_DISH, EX_DRINK, EX_HAT };
+struct Extra {
+  uint8_t kind, tags;  // tags: food.h FT_*
+  uint8_t w, h;
+  int8_t ax, ay;
+  uint8_t pad[2];
+  uint32_t px;         // w x h prop palette indices
+  char label[20];      // on the menu
+  char name[32];       // in a sentence
+} __attribute__((packed));
+static_assert(sizeof(Extra) == 64, "pack.h extras are 64 bytes");
+constexpr int EXTRA_MAX = 24;
+
 void begin();          // the partition's pack if it checks out, else the built-in one
 bool fromPartition();  // false: running on the built-in pet
 void debug();          // serial "pack": what the partition holds and why it is or isn't used
@@ -82,6 +97,11 @@ const City &city(int i);
 const uint8_t *citySky(int i);  // 160x97 skyline classes, 4 bits each
 const uint8_t *vegasSky();      // the same for Las Vegas, or nullptr
 const uint8_t *roomPx(int i);   // 160x120 room classes, 4 bits each, or nullptr
+int extras();
+const Extra &extra(int i);
+const uint8_t *extraPx(int i);
+int extraNth(uint8_t kind, int n);  // the n-th extra of that kind, or -1
+int extraCount(uint8_t kind);
 const uint8_t *roomArt(int i);  // the pack's own RoomArt for it (rooms.h: its colors, window and lamp), or nullptr: the app's
 
 }  // namespace assets
