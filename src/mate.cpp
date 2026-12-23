@@ -248,11 +248,10 @@ void stepMoment(uint32_t now) {
     if (m.mode == WALK && now - momentAt < 9000) return;
     const char *a = nullptr, *b = nullptr;
     bool meFirst = true;
-    Act join = ACT_IDLE;  // what the third one does, if it's free
     switch (moment) {
       case M_DRINK: a = "Want a " SODA "?", b = "Always!"; petAct(ACT_DRINK, now); break;
-      case M_PLAY: a = "Let's play!", b = "Yay!"; petAct(ACT_PARTY, now); join = ACT_PARTY; break;
-      case M_HUG: a = "Hug?", b = "Hug!"; petAct(ACT_LOVE, now); join = ACT_HAPPY; break;
+      case M_PLAY: a = "Let's play!", b = "Yay!"; petAct(ACT_PARTY, now); break;
+      case M_HUG: a = "Hug?", b = "Hug!"; petAct(ACT_LOVE, now); break;
       default:  // their own talk, if these two have one; else what any friends say
         meFirst = random(2);
         if (random(100) >= 75 || !(skinTalk(meFirst ? m.skin : petSkin(), meFirst ? petSkin() : m.skin, a, b) ||
@@ -264,10 +263,23 @@ void stepMoment(uint32_t now) {
       if (meFirst) say(m, a, now, 3200), petSay(b, now, 3200, 3400);
       else petSay(a, now, 3200), say(m, b, now, 3200, 3400);
     }
-    Mate &o = other(m);
-    if (join != ACT_IDLE && around(o) && o.mode == IDLE) oneShot(o, join, now, random(300, 700));
+    Mate &o = other(m);  // the third one is in on it too, and has the last word
+    if (around(o) && (o.mode == IDLE || o.mode == WALK) && !o.pressed) {
+      static const char *const AFTER[] = {"Ha!", "Same!", "Aww.", "So true!", "Hehe."};
+      const char *last = moment == M_DRINK ? "Me too!" : moment == M_PLAY ? "Wait for me!" : moment == M_HUG ? "Group hug!" : AFTER[random(5)];
+      drop(o);
+      if (moment == M_HUG) {  // over to the pet's other side
+        const int side = m.target < petX() ? 46 : -46;
+        o.queued = 1;
+        o.queue[0] = ACT_LOVE;
+        walkTo(o, petX() + side, now);
+      } else {
+        oneShot(o, moment == M_DRINK ? ACT_DRINK : moment == M_PLAY ? ACT_PARTY : ACT_HAPPY, now, moment == M_TALK ? 6600 : random(300, 700));
+      }
+      if (cfg.talk) say(o, last, now, 2400, moment == M_HUG ? 2200 : 6800);
+    }
     momentStep = 1;
-    momentAt = now + 7500;
+    momentAt = now + (around(other(m)) ? 9400 : 7500);
     return;
   }
   if (past(now, momentAt)) endMoment();
