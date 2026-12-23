@@ -2605,6 +2605,12 @@ def add_drawn(folder: Path):
         print(f"drawn pal {path.stem}: {SPECIES[path.stem]['nick']}")
 
 
+def add_drawn_props(folder: Path):
+    """Props drawn in Aseprite: folder/<prop name>.aseprite (tools/prop_art.py). They win over the others."""
+    import prop_art
+    PROP_OVERRIDES.update(prop_art.overrides(folder, sys.modules[__name__]))
+
+
 def use_mine():
     """Load tools/mine/pets_mine.py and let it change this module. False if there is none."""
     import importlib.util
@@ -2631,6 +2637,8 @@ if __name__ == "__main__":
         here = Path(__file__).resolve().parent
         sys.path.insert(0, str(here))
         add_drawn(here.parent / "pals")
+        add_drawn_props(here.parent / "props")
         if mine:
             add_drawn(here / "mine" / "pals")
+            add_drawn_props(here / "mine" / "props")
         build_pack(Path(args[1]), "private" if mine else "public")

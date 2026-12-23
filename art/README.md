@@ -60,3 +60,36 @@ To make the template again, or to start from a code-drawn pal instead of a blank
 python3 -I -B tools/pal_art.py template art/pal-template.aseprite
 python3 -I -B tools/pal_art.py template capy.aseprite --from capybara
 ```
+
+# Drawing hats, food and decorations
+
+Everything the pals wear, eat and decorate with can be redrawn too. Get them all as Aseprite files,
+with a list of what each one is (`props.txt`):
+
+```sh
+python3 -I -B tools/prop_art.py export my-props
+python3 -I -B tools/prop_art.py export my-props --mine    # with your own pack's versions
+```
+
+Each file has three layers:
+
+- **reference**: the original, hidden. Turn it on to compare.
+- **prop**: draw here.
+- **anchor**: one dot in the last palette color. It marks the pixel the board lines up with the
+  spot the thing goes: the top of a pal's head for a hat, the table top for a dish. Move it if
+  your drawing sits differently.
+
+Use the palette's colors only (color 0 is see-through). They are shared by every prop, so changing
+a palette color in the file changes nothing on the board. The canvas has room to draw a bit bigger,
+and you can make it bigger still; only the drawn part counts. A weather icon stays within 12 x 12.
+
+A drawn prop replaces the app's one with the same file name. Put it in `props/<name>.aseprite` (in
+the public build) or `tools/mine/props/<name>.aseprite` (only in your own), and check it:
+
+```sh
+python3 -I -B tools/prop_art.py check tools/mine/props/d_pizza.aseprite
+python3 -I -B tools/prop_art.py check tools/mine/props/d_pizza.aseprite --preview pizza.png
+```
+
+The next `pio run` puts it in the pack. New things (a dish the menu doesn't have yet) need a line
+of code as well: these files only change how the existing ones look.
