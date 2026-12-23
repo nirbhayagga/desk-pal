@@ -28,7 +28,7 @@ namespace {
 
 using namespace house;
 
-constexpr uint8_t PROTO = 1;
+constexpr uint8_t PROTO = 2;  // 2: three can live together (pet.h)
 constexpr uint16_t PORT = 47325;
 constexpr size_t MAX_BODY = 1300;       // fits one Wi-Fi packet with the lock around it
 constexpr uint32_t LOST_MS = 45000;     // longer than the board ever stops for a download
@@ -177,12 +177,15 @@ void build(int s, JsonDocument &d) {
     }
     case S_PAIRS: {
       JsonArray a = d["w"].to<JsonArray>();
-      for (int i = 0; i < skinCount() && i < 64; i++)
-        if (petMate(i) > i) {  // in the same order everywhere: by id
-          const uint32_t x = skinId(i), y = skinId(petMate(i));
-          a.add(min(x, y));
-          a.add(max(x, y));
-        }
+      for (int i = 0; i < skinCount() && i < 64; i++) {  // twos, in the same order everywhere: by id
+        int m[2];
+        for (int k = 0, n = petMates(i, m); k < n; k++)
+          if (m[k] > i) {
+            const uint32_t x = skinId(i), y = skinId(m[k]);
+            a.add(min(x, y));
+            a.add(max(x, y));
+          }
+      }
       break;
     }
     default: {
@@ -318,7 +321,7 @@ void apply(int s, JsonDocument &d, uint32_t ver, uint32_t now) {
       JsonArray a = d["w"];
       for (size_t k = 0; k + 1 < a.size(); k += 2) {
         const int x = skinOf(a[k].as<uint32_t>()), y = skinOf(a[k + 1].as<uint32_t>());
-        if (x >= 0 && y >= 0) with[x] = y, with[y] = x;
+        petLink(with, x, y);
       }
       petSetMates(with);
       break;

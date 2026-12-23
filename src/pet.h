@@ -50,9 +50,15 @@ uint64_t petHomeSet();
 uint64_t petVisitSet();
 void petSetSets(uint64_t home, uint64_t visit);  // saved; home must have at least one pet
 void petReset(uint32_t now);  // names, outfits, who lives here and visits: back to the build's defaults
-// Two who live together: when one is out, the other comes along (mate.h). Saved; off unless she picks it.
-int petMate(int skin);                      // who this one lives with, or -1
-void petPair(int a, int b);                 // these two now (each leaves whoever it was with); b -1: a lives alone
+// Two or three who live together: when one is out, the others come along (mate.h). Saved; off unless
+// she picks it. Kept as rings: each one points at the next of its household and the last at the first.
+constexpr int HOUSEHOLD = 3;                // the most who live together
+int petMate(int skin);                      // one this one lives with, or -1
+int petMates(int skin, int out[2]);         // all of them (0 to 2), lowest first
+int petHousehold(int skin);                 // the lowest-numbered pal of its household (itself when it lives alone)
+void petPair(int a, int b);                 // a moves in with b and whoever b lives with, if there's room; b -1: a lives alone
+void petLink(int8_t with[64], int a, int b);  // the same in a list of everyone's (no room: nothing changes)
+void petUnlink(int8_t with[64], int a);       // a lives alone; the ones it leaves stay together
 void petSetMates(const int8_t with[64]);    // all of them at once
 uint64_t petOutThere();                     // bits: the pals the other boards have out (one each only)
 inline bool petLivesHere(int s) { return s >= 0 && s < 64 && (petHomeSet() >> s & 1); }

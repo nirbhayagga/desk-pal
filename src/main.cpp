@@ -1441,7 +1441,7 @@ static void runCommand(char *cmd, uint32_t now) {
     lastMin = -1;
   } else if (sscanf(cmd, "skin %d", &a) == 1) {
     petSetSkin(a, now);
-  } else if (sscanf(cmd, "pair %d %d", &a, &b) == 2) {  // these two live together (pair 3 -1: 3 lives alone)
+  } else if (sscanf(cmd, "pair %d %d", &a, &b) == 2) {  // the first moves in with the second (pair 3 -1: 3 lives alone)
     petPair(a, b);
   } else if (!strncmp(cmd, "together", 8)) {  // something together now: 0 a drink, 1 play, 2 a hug, 3 talk
     mateTogether(cmd[8] ? atoi(cmd + 8) : -1, now);
@@ -1485,8 +1485,8 @@ static void runCommand(char *cmd, uint32_t now) {
   } else if (!strcmp(cmd, "touchsetup")) {
     touchSetupStart();
   } else if (!strcmp(cmd, "where")) {
-    Serial.printf("where: %s x %d, with %s x %d, room %d, page %d, unread %d, newest message %lu, now %lu, touch setup %d/%d\n", skinNick(petSkin()), petX(),
-                  mateSkin() < 0 ? "nobody" : skinNick(mateSkin()), mateX(), (int)room,
+    Serial.printf("where: %s x %d, with %s x %d and %s x %d, room %d, page %d, unread %d, newest message %lu, now %lu, touch setup %d/%d\n", skinNick(petSkin()), petX(),
+                  mateSkin() < 0 ? "nobody" : skinNick(mateSkin()), mateX(), mateSkin(1) < 0 ? "nobody" : skinNick(mateSkin(1)), mateX(1), (int)room,
                   (int)page, messages::unread(), messages::count() ? (unsigned long)messages::head(0).time : 0UL,
                   (unsigned long)time(nullptr), tsu.step, tsu.phase);
     for (int s = 0; s < skinCount(); s++)

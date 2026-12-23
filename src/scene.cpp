@@ -1427,7 +1427,7 @@ void sceneSet(const SkyInfo &s) {
 }
 
 bool sceneIndoors() { return room != nullptr; }
-// Its own bed, and one to the left of it for the one it lives with.
+// Its own bed, and one more to the left of it for each one it lives with.
 int sceneBedX(int which) { return info.room == ROOM_BEDROOM ? PETBED_X - which * 76 : -1; }
 int sceneGameX() { return info.room == ROOM_GAME ? GAME_X : -1; }
 
@@ -1583,7 +1583,7 @@ void sceneBandBack(TFT_eSprite &band, uint32_t now, bool bowl, bool can) {
   if (d & DECO_POT) putProp(c, PROP_POTGOLD, room ? 160 : 236, 90);
   if (d & DECO_CAKE) putProp(c, PROP_CAKE, 236, 90);
   if (info.room == ROOM_BEDROOM) {
-    if (mateSkin() >= 0) putProp(c, PROP_PETBED_BACK, sceneBedX(1), 92);
+    for (int k = mateCount(); k > 0; k--) putProp(c, PROP_PETBED_BACK, sceneBedX(k), 92);
     putProp(c, PROP_PETBED_BACK, PETBED_X, 92);
   }
   if (bowl) putProp(c, skinPerson(petSkin()) ? PROP_BENTO : PROP_BOWL, 280, 92);  // people get a bento, not kibble

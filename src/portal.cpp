@@ -140,7 +140,9 @@ void buildState(JsonDocument &d) {
     p["calls"] = utf8(petCallsHer(i));
     p["home"] = petLivesHere(i);
     p["visit"] = petVisits(i);
-    p["with"] = petMate(i);
+    JsonArray w = p["with"].to<JsonArray>();  // who it lives with
+    int m[2];
+    for (int k = 0, n = petMates(i, m); k < n; k++) w.add(m[k]);
   }
   portal::buildReminders(d);
   d["house"] = cfg.houseCode;
@@ -288,8 +290,27 @@ const char *applySave(JsonDocument &in, bool phone = true) {
       toScreen(pets[i]["name"].as<const char *>(), b, sizeof b);
       if (strcmp(b, petCustomName(i))) petSetName(i, b, millis());
     }
-    for (int i = 0; i < (int)pets.size() && i < skinCount(); i++)
-      if (pets[i]["with"].is<int>()) petPair(i, max(-1, pets[i]["with"].as<int>()));
+    // "with": who it lives with now, as "3,5" ("": alone). Everyone whose home changed is in the list,
+    // so they all move out first and then in with the ones they named.
+    int8_t with[64];
+    for (int i = 0; i < 64; i++) with[i] = petMate(i);
+    bool moved = false;
+    for (int pass = 0; pass < 2; pass++)
+      for (int i = 0; i < (int)pets.size() && i < skinCount() && i < 64; i++) {
+        if (!pets[i]["with"].is<const char *>()) continue;
+        moved = true;
+        if (pass == 0) {
+          petUnlink(with, i);
+          continue;
+        }
+        for (const char *s = pets[i]["with"].as<const char *>(); *s;) {
+          const int j = atoi(s);
+          if (j >= 0 && j < skinCount()) petLink(with, i, j);
+          while (*s && *s != ',') s++;
+          if (*s) s++;
+        }
+      }
+    if (moved) petSetMates(with);
     petSetSets(home, visit);
   }
   if (in["rem"].is<JsonArray>()) {  // [{t: "HH:MM", days: 0-127 (0: once), date: "YYYY-MM-DD", text, ring}]

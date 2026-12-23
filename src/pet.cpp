@@ -257,8 +257,12 @@ uint64_t setFrom(const char *list) {
 void savePairs() {
   uint32_t ids[MAX_SKINS];
   size_t n = 0;
-  for (int s = 0; s < count(); s++)
-    if (mates[s] > s) ids[n++] = skinId(s), ids[n++] = skinId(mates[s]);
+  for (int s = 0; s < count(); s++) {  // each household as a chain of twos, so an older build reads a pair as before
+    int m[2];
+    const int k = petMates(s, m);
+    if (k && s < m[0] && n + 2 <= MAX_SKINS) ids[n++] = skinId(s), ids[n++] = skinId(m[0]);
+    if (k == 2 && s < m[0] && n + 2 <= MAX_SKINS) ids[n++] = skinId(m[0]), ids[n++] = skinId(m[1]);
+  }
   Preferences p;
   p.begin("pet", false);
   if (n) p.putBytes("pairs", ids, n * 4);
@@ -278,7 +282,7 @@ void loadPairs(Preferences &p) {
       if (skinId(s) == ids[k]) a = s;
       if (skinId(s) == ids[k + 1]) b = s;
     }
-    if (a >= 0 && b >= 0 && a != b) mates[a] = b, mates[b] = a;
+    if (a >= 0 && b >= 0) petLink(mates, a, b);
   }
 }
 
@@ -412,15 +416,71 @@ void petSetMates(const int8_t with[64]) {
   savePairs();
 }
 
+// Everyone in s's household, s first.
+static int ring(const int8_t with[MAX_SKINS], int s, int out[HOUSEHOLD]) {
+  int n = 0;
+  for (int k = s; k >= 0 && k < MAX_SKINS && n < HOUSEHOLD; k = with[k]) {
+    out[n++] = k;
+    if (with[k] == s) break;
+  }
+  return n;
+}
+
+static void setRing(int8_t with[MAX_SKINS], const int *m, int n) {
+  for (int k = 0; k < n; k++) with[m[k]] = n > 1 ? m[(k + 1) % n] : -1;
+}
+
+int petMates(int s, int out[2]) {
+  if (s < 0 || s >= MAX_SKINS) return 0;
+  int m[HOUSEHOLD];
+  const int n = ring(mates, s, m) - 1;
+  for (int k = 0; k < n; k++) out[k] = m[k + 1];
+  if (n == 2 && out[0] > out[1]) {
+    const int t = out[0];
+    out[0] = out[1];
+    out[1] = t;
+  }
+  return n;
+}
+
+int petHousehold(int s) {
+  int m[2], low = s;
+  for (int k = petMates(s, m); k-- > 0;) low = min(low, m[k]);
+  return low;
+}
+
+void petLink(int8_t with[MAX_SKINS], int a, int b) {
+  if (a < 0 || b < 0 || a >= MAX_SKINS || b >= MAX_SKINS || a == b) return;
+  int all[2 * HOUSEHOLD];
+  const int na = ring(with, a, all);
+  for (int k = 0; k < na; k++)
+    if (all[k] == b) return;  // together already
+  const int nb = ring(with, b, all + na);
+  if (na + nb <= HOUSEHOLD) setRing(with, all, na + nb);
+}
+
+void petUnlink(int8_t with[MAX_SKINS], int a) {
+  if (a < 0 || a >= MAX_SKINS) return;
+  int m[HOUSEHOLD];
+  const int n = ring(with, a, m);
+  setRing(with, m + 1, n - 1);
+  with[a] = -1;
+}
+
 void petPair(int a, int b) {
-  if (a < 0 || a >= count() || b >= count() || a == b || petMate(a) == b) return;
+  if (a < 0 || a >= count() || b >= count() || a == b) return;
   int8_t with[MAX_SKINS];
   memcpy(with, mates, sizeof with);
-  for (int s : {a, b}) {
-    const int was = s >= 0 ? with[s] : -1;
-    if (was >= 0) with[was] = with[s] = -1;
+  int m[HOUSEHOLD];
+  const int n = ring(with, a, m);
+  if (b >= 0) {
+    for (int k = 1; k < n; k++)
+      if (m[k] == b) return;  // they live together already
+    int there[HOUSEHOLD];
+    if (ring(with, b, there) >= HOUSEHOLD) return;  // no room
   }
-  if (b >= 0) with[a] = b, with[b] = a;
+  petUnlink(with, a);
+  if (b >= 0) petLink(with, a, b);
   petSetMates(with);
 }
 
@@ -803,7 +863,7 @@ void petUpdate(uint32_t now) {
           confetti(now, 10);
         } else if (gameX >= 0 && roll < 60 && skinFrames(skin, ACT_GAME)) {  // the game room: play a while
           enqueue(ACT_GAME);
-          walkTo(constrain(gameX - petW() / 2 - (mateSkin() >= 0 ? 16 : 0), minX(), maxX()), ACT_WALK, now);  // room for two
+          walkTo(constrain(gameX - petW() / 2 - (mateCount() ? 16 : 0), minX(), maxX()), ACT_WALK, now);  // room for two
         } else if (roll < 65) {
           const int tx = random(minX(), maxX() + 1);
           if (abs(tx - (int)x) > 30) walkTo(tx, ACT_WALK, now);

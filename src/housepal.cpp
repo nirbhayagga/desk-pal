@@ -100,10 +100,11 @@ void nextDoor() {
   if (mode() == PALS_EACH) {
     int of;
     const int r = rank(of);
-    for (int i = 0; i < 64; i++) {  // two who live together come as one
-      const int m = petMate(i);
-      if ((m >= 0 ? min(i, m) : i) % of != r) friends |= 1ULL << i;
-      if (m >= 0 && (out >> m & 1)) friends |= 1ULL << i;  // over there with the one it lives with
+    for (int i = 0; i < 64; i++) {  // the ones who live together come as one
+      int m[2];
+      if (petHousehold(i) % of != r) friends |= 1ULL << i;
+      for (int k = petMates(i, m); k-- > 0;)
+        if (out >> m[k] & 1) friends |= 1ULL << i;  // over there with one it lives with
     }
     friends |= out;
   }

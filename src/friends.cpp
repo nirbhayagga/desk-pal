@@ -98,7 +98,7 @@ void stepVisit(uint32_t now) {
   switch (step) {
     case 0:  // walking in
       if (g.walking || (guests[1].on && guests[1].walking)) return;
-      say(g, hello(petSkin(), mateSkin() >= 0).c_str(), now);
+      say(g, hello(petSkin(), mateCount() > 0).c_str(), now);
       visitors(ACT_WAVE, 2, now);
       petAct(ACT_WAVE, now);
       petSay(hello(g.skin, guests[1].on).c_str(), now, 4000, 2200);
@@ -219,9 +219,11 @@ void friendsAllow(bool ok, bool hol, uint32_t now) {
   }
 }
 
-static uint64_t livesHere() {  // the pal that's out, and the one it lives with
-  const int m = petMate(petSkin());
-  return 1ULL << petSkin() | (m >= 0 ? 1ULL << m : 0);
+static uint64_t livesHere() {  // the pal that's out, and the ones it lives with
+  int m[2];
+  uint64_t set = 1ULL << petSkin();
+  for (int k = petMates(petSkin(), m); k-- > 0;) set |= 1ULL << m[k];
+  return set;
 }
 
 // A friend for a visit: one from the visit set, or a roommate if none of them can come.
@@ -246,13 +248,16 @@ static bool comeIn(int skin, int side, uint32_t now) {
   g.on = true;
   g.skin = skin;
   doorSide = side;
-  // The one it lives with comes too, unless that one is here already or out somewhere else.
-  const int c = petMate(skin);
-  const bool two = c >= 0 && c != petSkin() && c != mateSkin() && !(petOutThere() >> c & 1);
+  // One it lives with comes too, unless that one is here already or out somewhere else.
+  int theirs[2], c = -1;
+  for (int k = petMates(skin, theirs); k-- > 0;)
+    if (theirs[k] != petSkin() && !mateIs(theirs[k]) && !(petOutThere() >> theirs[k] & 1)) c = theirs[k];
+  const bool two = c >= 0;
+  const int here = mateCount();
   Serial.printf("visit: %s%s%s\n", skinNick(g.skin), two ? " and " : "", two ? skinNick(c) : "");
-  if (two || mateSkin() >= 0) {  // three or four in a row: guests, the pet, the one it lives with
-    const bool left = side ? side < 0 : mateSkin() >= 0 ? mateX() > petX() : petX() > 160 - W / 2;
-    const int n = 2 + two + (mateSkin() >= 0), gap = 76, first = 128 - gap * (n - 1) / 2;
+  if (two || here) {  // three to five in a row: guests, the pet, the ones it lives with
+    const bool left = side ? side < 0 : here ? mateX() > petX() : petX() > 160 - W / 2;
+    const int n = 2 + two + here, gap = min(76, 256 / (n - 1)), first = 128 - gap * (n - 1) / 2;
     auto spot = [&](int k) { return left ? first + k * gap : 256 - first - k * gap; };  // from the door in
     if (two) {
       Guest &h = guests[1];
@@ -268,7 +273,7 @@ static bool comeIn(int skin, int side, uint32_t now) {
     petHost(true);
     what = VISIT;
     step = 0;
-    mateStand(spot(two + 2), now);
+    for (int k = 0; k < here; k++) mateStand(left ? k : here - 1 - k, spot(two + 2 + k), now);  // nearest first: nobody crosses
     return true;
   }
   int hostX = petX();
@@ -286,7 +291,7 @@ void friendsVisit(uint32_t now) {
   if (skinCount() >= 2) comeIn(pickGuest(), 0, now);
 }
 
-bool friendsVisitFrom(int skin, int side, uint32_t now) { return skin != petSkin() && skin != mateSkin() && comeIn(skin, side, now); }
+bool friendsVisitFrom(int skin, int side, uint32_t now) { return skin != petSkin() && !mateIs(skin) && comeIn(skin, side, now); }
 
 void friendsParty(uint32_t now, uint32_t ms, const char *const *ls, int n) {
   friendsHush();
@@ -296,7 +301,9 @@ void friendsParty(uint32_t now, uint32_t ms, const char *const *ls, int n) {
   lineIdx = 0;
   int slot = 0;
   static const int SLOTS[4] = {0, 64, 192, 256};  // the host takes the middle
-  const int taken = mateSkin() < 0 ? -1 : mateX() < petX() ? 1 : 2;  // next to it: the one it lives with
+  // Next to it, the ones it lives with: one takes the side it's on, two take both.
+  const int here = mateCount();
+  const unsigned taken = here == 2 ? 6 : here == 1 ? (mateX() < petX() ? 2 : 4) : 0;
   for (auto &g : guests) g.on = false;
   int order[64], cnt = 0;  // up to four of the others, picked at random: visitors and roommates
   const uint64_t pool = (petVisitSet() | petHomeSet()) & ~livesHere() & ~petNextDoor();
@@ -308,7 +315,7 @@ void friendsParty(uint32_t now, uint32_t ms, const char *const *ls, int n) {
     order[j] = t;
   }
   for (int k = 0; k < cnt && slot < 4; k++) {
-    if (slot == taken) {
+    if (taken >> slot & 1) {
       slot++;
       k--;
       continue;
@@ -325,7 +332,10 @@ void friendsParty(uint32_t now, uint32_t ms, const char *const *ls, int n) {
   petWalkTo(128, now);
   what = PARTY;
   step = 0;
-  if (taken >= 0) mateStand(SLOTS[taken], now);
+  for (int k = 0, s = 0; k < here; k++, s++) {
+    while (!(taken >> s & 1)) s++;
+    mateStand(k, SLOTS[s], now);
+  }
   endAt = ms ? now + ms : 0;
   nextConfetti = now + 2400;
 }
