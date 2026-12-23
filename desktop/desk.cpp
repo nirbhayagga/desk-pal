@@ -52,6 +52,7 @@
 #include "settings.h"
 #include "skins.h"
 #include "talk.h"
+#include "mate.h"
 #include "pet.h"
 #include "text.h"
 #include "zones_data.h"
@@ -109,6 +110,7 @@ struct DeskPrefs {
   int x = 0, y = 0;
   bool placed = false;  // x and y mean something
   int palSize = 0;      // roam.h; 0: to fit the screen
+  int palsOut = 3;      // how many go out on the desktop together: the pal, and the ones it lives with
   bool hinted = false;  // it said what it can do out there
   int letter = -1;  // the newest letter it told her about
 } dp;
@@ -124,6 +126,7 @@ void loadDeskPrefs() {
   dp.x = p.getInt("x", 0);
   dp.y = p.getInt("y", 0);
   dp.palSize = p.getInt("palSize", 0);
+  dp.palsOut = constrain(p.getInt("palsOut", 3), 1, roam::MAX);
   dp.hinted = p.getBool("hinted", false);
   dp.letter = p.getInt("letter", -1);
   p.end();
@@ -145,6 +148,7 @@ void saveDeskPrefs() {
     p.putInt("y", dp.y);
   }
   p.putInt("palSize", dp.palSize);
+  p.putInt("palsOut", dp.palsOut);
   p.putBool("hinted", dp.hinted);
   p.putInt("letter", dp.letter);
   p.end();
@@ -679,8 +683,10 @@ void setWalk(bool on) {
   saveDeskPrefs();
 }
 
-// There's one pal: in its room, out here, or on another screen of the house.
+// The pal is in its room, out here, or on another screen of the house. Out here, the ones it lives
+// with can come along.
 void palUpdate(uint64_t now, float dt) {
+  mateSetOut(dp.palsOut - 1);
   const bool letter = letterWaiting();
   if (house::palCalledIn()) dp.walk = false, saveDeskPrefs();  // she tapped its room
   if (!letter || nightNow()) letterHome = false;
@@ -723,12 +729,24 @@ void palEvent(roam::Did d) {
 
 SDL_Tray *tray = nullptr;
 SDL_TrayMenu *trayMenu = nullptr;
-SDL_TrayEntry *trayWalk = nullptr, *trayTop = nullptr, *traySound = nullptr, *trayNew = nullptr;
+SDL_TrayEntry *trayWalk = nullptr, *trayTop = nullptr, *traySound = nullptr, *trayNew = nullptr, *trayPals = nullptr;
 std::string trayNewFor;  // the version trayNew is about
-enum TrayAction { TRAY_NONE, TRAY_SHOW, TRAY_WALK, TRAY_TOP, TRAY_SOUND, TRAY_SETTINGS, TRAY_NEW, TRAY_QUIT };
+enum TrayAction { TRAY_NONE, TRAY_SHOW, TRAY_WALK, TRAY_PALS, TRAY_TOP, TRAY_SOUND, TRAY_SETTINGS, TRAY_NEW, TRAY_QUIT };
 std::atomic<int> trayAction{TRAY_NONE};
 
 void SDLCALL onTray(void *what, SDL_TrayEntry *) { trayAction = (int)(intptr_t)what; }
+
+// How many go out on the desktop together. The ones the pal lives with (the phone page) come along.
+const char *palsLabel() {
+  static const char *const L[] = {"Out on the desktop: one pal", "Out on the desktop: up to two pals", "Out on the desktop: up to three pals"};
+  return L[constrain(dp.palsOut, 1, 3) - 1];
+}
+
+void morePals() {  // one, two, three, and round again
+  dp.palsOut = dp.palsOut % roam::MAX + 1;
+  saveDeskPrefs();
+  say(dp.palsOut == 1 ? "One pal goes out" : dp.palsOut == 2 ? "Two who live together go out" : "All who live together go out");
+}
 
 SDL_Surface *palIcon(int size) {
   const int bw = skinW(), bh = skinH(), side = SDL_max(bw, bh);
@@ -769,6 +787,7 @@ void trayStart() {
   };
   add("Show the clock", SDL_TRAYENTRY_BUTTON, TRAY_SHOW);
   trayWalk = add("The pal on the desktop", SDL_TRAYENTRY_CHECKBOX | (dp.walk ? SDL_TRAYENTRY_CHECKED : 0), TRAY_WALK);
+  trayPals = add(palsLabel(), SDL_TRAYENTRY_BUTTON, TRAY_PALS);
   trayTop = add("Always on top", SDL_TRAYENTRY_CHECKBOX | (dp.top ? SDL_TRAYENTRY_CHECKED : 0), TRAY_TOP);
   traySound = add("Sounds", SDL_TRAYENTRY_CHECKBOX | (dp.sound ? SDL_TRAYENTRY_CHECKED : 0), TRAY_SOUND);
   add("Settings...", SDL_TRAYENTRY_BUTTON, TRAY_SETTINGS);
@@ -796,6 +815,7 @@ void trayNews() {
 void traySync() {
   trayNews();
   if (trayWalk) SDL_SetTrayEntryChecked(trayWalk, dp.walk);
+  if (trayPals) SDL_SetTrayEntryLabel(trayPals, palsLabel());
   if (trayTop) SDL_SetTrayEntryChecked(trayTop, dp.top);
   if (traySound) SDL_SetTrayEntryChecked(traySound, dp.sound);
 }
@@ -1286,6 +1306,7 @@ SDL_AppResult SDL_AppEvent(void *, SDL_Event *e) {
       switch (e->key.key) {
         case SDLK_B: bootKey = true; break;
         case SDLK_W: setWalk(!dp.walk), traySync(); break;
+        case SDLK_P: morePals(), traySync(); break;
         case SDLK_T: setTop(!dp.top), traySync(), say(dp.top ? "Always on top" : "Not on top"), saveDeskPrefs(); break;
         case SDLK_M: toggleSound(), traySync(); break;
         case SDLK_S: saveShot(); break;
@@ -1313,6 +1334,7 @@ SDL_AppResult SDL_AppIterate(void *) {
   switch (trayAction.exchange(TRAY_NONE)) {
     case TRAY_SHOW: showClock(); break;
     case TRAY_WALK: setWalk(!dp.walk); break;
+    case TRAY_PALS: morePals(), traySync(); break;
     case TRAY_TOP: setTop(!dp.top), saveDeskPrefs(); break;
     case TRAY_SOUND: toggleSound(); break;
     case TRAY_SETTINGS: SDL_ShowWindow(win), openSettings(); break;

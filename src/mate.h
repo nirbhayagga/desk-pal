@@ -23,6 +23,10 @@ bool mateTalking(uint32_t now);
 void mateStand(int k, int x, uint32_t now);  // the k-th one goes there and stays while friends are over
 void mateTogether(int what, uint32_t now);  // something together now (-1: anything), as they do by themselves
 
+// On a computer, some of them can go out on the desktop with the pet (desktop/roam.h): they leave the room.
+void mateSetOut(int n);               // how many go along, at most
+int mateOutList(int out[MATE_MAX]);   // who's out there with it now
+
 // What the pet does, it does too (pet.cpp).
 int mateMiddle();                             // where the pet stands for things in the middle: with room for everyone
 void mateJoin(Act a, uint32_t now);           // the same animation, a moment later

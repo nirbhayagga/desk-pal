@@ -1,14 +1,17 @@
 // The pal out on the computer's desktop, with no window around it: it walks along the taskbar and
 // the tops of other windows, hops down, floats up on a balloon, and can be picked up and dropped.
+// The ones it lives with can be out with it (mate.h mateSetOut), each in a window of its own.
 #pragma once
 #include <SDL3/SDL.h>
 #include <string>
 
 namespace roam {
+constexpr int MAX = 3;                   // the pal and the two it can live with
 enum Did { NOTHING, PETTED, OPEN, GO_HOME, SIZED };  // what a click came to
 bool start(SDL_Window *from, int size);  // comes out of that window; size: screen pixels for one of its own, 2 to 8 (0: to fit the screen)
 void stop();
 bool on();
+int count();                             // how many are out
 extern int clockTop;                     // the see-through part at the top of the clock's window, in screen pixels
 int size();
 void update(uint64_t now, float dt, bool night, bool letter);

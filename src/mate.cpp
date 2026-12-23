@@ -153,13 +153,26 @@ void nobody(Mate &m) {
 
 // Who should be here now: the ones the pet lives with, unless they're out somewhere else. While the
 // pet is out on the computer's desktop, the others keep the room.
+int outWith = 0;  // how many of them go out on the computer's desktop with the pet
+
+// The ones the pet lives with who aren't out somewhere else: first those out on the desktop with it,
+// then those in the room.
+int split(int there[MATE_MAX], int &nThere, int stay[MATE_MAX]) {
+  int all[MATE_MAX], n = 0;
+  nThere = 0;
+  const int cnt = petMates(petSkin(), all);
+  for (int k = 0; k < cnt; k++) {
+    if (petOutThere() >> all[k] & 1) continue;
+    if (house::palIsOut() && nThere < outWith) there[nThere++] = all[k];
+    else if (!friendsHas(all[k])) stay[n++] = all[k];
+  }
+  return n;
+}
+
 int wanted(int out[MATE_MAX]) {
   if (petAway() && !house::palIsOut()) return 0;
-  int all[MATE_MAX], n = 0;
-  const int cnt = petMates(petSkin(), all);
-  for (int k = 0; k < cnt; k++)
-    if (!(petOutThere() >> all[k] & 1) && !friendsHas(all[k])) out[n++] = all[k];
-  return n;
+  int there[MATE_MAX], nThere;
+  return split(there, nThere, out);
 }
 
 // Who each of the two should be: the one it is, if that one still belongs here; the pet it just
@@ -445,6 +458,13 @@ void update(Mate &m, int want, uint32_t now, float dt) {
 }
 
 }  // namespace
+
+void mateSetOut(int n) { outWith = constrain(n, 0, MATE_MAX); }
+int mateOutList(int out[MATE_MAX]) {
+  int stay[MATE_MAX], n;
+  split(out, n, stay);
+  return n;
+}
 
 int mateCount() { return around(mates[0]) + around(mates[1]); }
 int mateSkin(int k) { return nth(k) ? nth(k)->skin : -1; }

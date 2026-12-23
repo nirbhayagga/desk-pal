@@ -38,6 +38,7 @@ other windows, settings, help and closing it. The screen's rim lights up when th
 | --- | --- |
 | B (hold) | the BOOT button (hold it 3 s for touch setup, as on the board) |
 | W | the pal goes out on your desktop, or comes back in |
+| P | how many go out together: one pal, two or three (the ones it lives with come along) |
 | T | keep the window on top of the others |
 | M | sounds on or off |
 | S | save a screenshot to your Pictures folder |
@@ -58,7 +59,8 @@ the daily check; "Check for a new version" still asks.
 **The pal on your desktop:** it leaves its room and walks along the taskbar (the Dock on a Mac) and the
 tops of your windows, the clock's too. It hops down from them, floats up on a balloon, goes along when you
 move the window it's on, and falls when you close it. It looks around, waves, says things, and sleeps at
-bedtime. The one it lives with, if any, keeps the clock company meanwhile.
+bedtime. The ones it lives with come out with it, each one its own little window: pick one, two or three
+pals out together with P or in the tray menu. Whoever stays in keeps the clock company meanwhile.
 
 | On the pal | Does |
 | --- | --- |
