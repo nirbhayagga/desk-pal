@@ -2139,6 +2139,13 @@ ROOM_PALS = {
         [(0, 0, 0), (58, 66, 70), (86, 84, 92), (104, 100, 112), (30, 26, 32), (88, 30, 46), (66, 22, 38),
          (84, 58, 50), (66, 44, 40), (36, 46, 76), (122, 118, 128), (60, 40, 36), (44, 30, 28), (255, 214, 120),
          (36, 80, 56), (60, 78, 110)]),
+    "kitchen": (
+        [(0, 0, 0), (150, 190, 180), (130, 172, 164), (252, 250, 244), (86, 80, 96), (232, 110, 90), (196, 80, 70),
+         (206, 164, 120), (176, 136, 98), (110, 176, 160), (252, 226, 150), (250, 236, 200), (226, 206, 166),
+         (255, 240, 200), (96, 170, 96), (240, 150, 80)],
+        [(0, 0, 0), (50, 74, 84), (42, 64, 76), (112, 106, 124), (34, 30, 44), (110, 50, 58), (86, 38, 48),
+         (88, 68, 62), (72, 54, 52), (48, 82, 86), (118, 104, 86), (104, 96, 104), (84, 78, 88), (255, 218, 130),
+         (38, 82, 58), (112, 70, 50)]),
     "game": (
         [(0, 0, 0), (92, 96, 150), (110, 116, 176), (200, 204, 236), (34, 34, 46), (240, 110, 150), (255, 210, 90),
          (110, 104, 130), (96, 90, 116), (220, 70, 80), (70, 180, 170), (56, 52, 80), (40, 38, 60), (120, 240, 255),
@@ -2357,7 +2364,56 @@ def room_game():
     return f, glass, (74, 86), (54, 74, 94, 97)
 
 
-ROOMS = {"living": room_living, "bedroom": room_bedroom, "dining": room_dining, "game": room_game}  # same order as enum Room
+def room_kitchen():
+    f = Frame(ROOM_W, ROOM_H)
+    room_base(f, lambda x, y: 58 <= y < 82 and (x % 8 == 0 or y % 8 == 2))  # a tiled wall over the counter
+    f.fill(rect(0, 56, 159, 57), R_TRIM)
+    glass = room_window(f, 92, 14, 150, 52)
+    curtain(f, 88, 12, 34, 6, 30, 1)
+    curtain(f, 154, 12, 34, 6, 30, -1)
+    f.fill(rect(86, 11, 156, 11), R_WOOD2)
+    # a plant on the sill
+    f.fill(rect(140, 47, 146, 52), R_ACCENT)
+    f.fill(ellipse(143, 43, 5, 4), R_PLANT)
+    # shelves with jars, left of the window
+    for y in (26, 42):
+        f.fill(rect(40, y, 82, y + 1), R_WOOD)
+        for i, x in enumerate(range(43, 80, 9)):
+            f.fill(rect(x, y - 7, x + 4, y - 1), (R_ACCENT, R_RUG, R_CURT, R_RUG2)[(i + y) % 4])
+            f.fill(rect(x, y - 8, x + 4, y - 8), R_FRAME)
+    # the pendant lamp
+    f.fill(rect(60, 2, 60, 10), R_FRAME)
+    f.fill({(x, y) for x, y in ellipse(60, 13, 7, 4) if y <= 13}, R_CURT)
+    f.fill(rect(56, 14, 64, 15), R_LAMP)
+    # the fridge
+    f.fill(rect(4, 34, 32, 112), R_FRAME)
+    f.fill(rect(5, 35, 31, 60), R_TRIM)
+    f.fill(rect(5, 63, 31, 111), R_TRIM)
+    f.fill(rect(27, 44, 28, 56) | rect(27, 68, 28, 84), R_FRAME)
+    f.fill(rect(9, 40, 13, 44), R_ACCENT)  # a magnet, and a note
+    f.fill(rect(16, 46, 22, 53), R_RUG2)
+    # the counter: cupboards under a worktop, with the stove in the middle
+    f.fill(rect(36, 82, 159, 84), R_TRIM)
+    f.fill(rect(36, 85, 159, 112), R_WOOD)
+    for x0 in range(38, 158, 24):
+        f.fill(rect(x0, 88, x0 + 20, 109) - rect(x0 + 1, 89, x0 + 19, 108), R_WOOD2)
+        f.fill(rect(x0 + 9, 97, x0 + 11, 98), R_TRIM)
+    f.fill(rect(86, 85, 108, 112), R_FRAME)  # the oven
+    f.fill(rect(89, 92, 105, 106), R_WALL2)
+    f.fill(rect(89, 88, 105, 89), R_TRIM)
+    f.fill(rect(88, 80, 96, 81) | rect(99, 80, 106, 81), R_FRAME)  # the burners
+    f.fill(rect(100, 74, 105, 79), R_ACCENT)  # a pot on one
+    f.fill(rect(99, 73, 106, 73) | rect(107, 76, 108, 76), R_FRAME)
+    f.fill(rect(120, 78, 134, 81), R_RUG2)  # a bowl of fruit
+    f.fill({(123, 76), (124, 76), (127, 75), (128, 75), (131, 76), (130, 76)}, R_CURT)
+    # a mat
+    f.fill({(x, y) for x, y in ellipse(84, 117, 30, 4) if y >= FLOOR_Y}, R_RUG)
+    f.fill({(x, y) for x, y in ellipse(84, 117, 30, 4) - ellipse(84, 117, 27, 2.6) if y >= FLOOR_Y}, R_RUG2)
+    return f, glass, (60, 15)
+
+
+ROOMS = {"living": room_living, "bedroom": room_bedroom, "dining": room_dining, "game": room_game,
+         "kitchen": room_kitchen}  # same order as enum Room
 GAME_X = 238  # screen x of the middle of the spot where the pet plays (the game room)
 PETBED_X = 204  # screen x of the bedroom's pet bed (its middle)
 

@@ -5,7 +5,7 @@
 
 enum NightMode : uint8_t { NM_DIM, NM_CLOCK, NM_OFF, NM_COUNT };       // what the screen does at night
 enum BrightMode : uint8_t { BR_AUTO, BR_LOW, BR_MED, BR_HIGH, BR_COUNT };  // auto follows the light sensor
-enum SceneMode : uint8_t { SC_AUTO, SC_SHUFFLE, SC_OUTSIDE, SC_LIVING, SC_BEDROOM, SC_DINING, SC_GAME, SC_COUNT };
+enum SceneMode : uint8_t { SC_AUTO, SC_SHUFFLE, SC_OUTSIDE, SC_LIVING, SC_BEDROOM, SC_DINING, SC_GAME, SC_KITCHEN, SC_COUNT };
 enum TalkMode : uint8_t { TALK_OFF, TALK_EN, TALK_MIX, TALK_COUNT };  // speech bubbles; MIX adds Spanish and Hindi
 enum GlowMode : uint8_t { GL_OFF, GL_PINK, GL_WARM, GL_BLUE, GL_PURPLE, GL_RAINBOW, GL_COUNT };  // the light on the back
 enum SoundMode : uint8_t { SND_OFF, SND_QUIET, SND_NORMAL, SND_LOUD, SND_COUNT };  // the board's speaker (sound.h)

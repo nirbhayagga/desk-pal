@@ -873,7 +873,7 @@ bool house::holdLetters(uint32_t now) {
 }
 
 const char *house::status() {
-  static const char *const ROOMS[] = {"outside", "the living room", "the bedroom", "the dining room", "the game room"};
+  static const char *const ROOMS[] = {"outside", "the living room", "the bedroom", "the dining room", "the game room", "the kitchen"};
   static char s[160];
   const uint32_t now = millis();
   auto lately = [&](uint32_t at) { return at && now - at < 30000; };
@@ -884,7 +884,7 @@ const char *house::status() {
     const int n = members(m);
     int k = snprintf(s, sizeof s, n > 1 ? "Linked! The others show " : "Linked! The other one shows ");
     for (int i = 0; i < n; i++)
-      k += snprintf(s + k, sizeof s - k, "%s%s%s", i ? i == n - 1 ? " and " : ", " : "", m[i].room < 5 ? ROOMS[m[i].room] : "a room", m[i].computer ? " (the computer)" : "");
+      k += snprintf(s + k, sizeof s - k, "%s%s%s", i ? i == n - 1 ? " and " : ", " : "", m[i].room < 6 ? ROOMS[m[i].room] : "a room", m[i].computer ? " (the computer)" : "");
     snprintf(s + k, sizeof s - k, lately(fullAt) ? ". There's one more, but a house is four." : ".");
     return s;
   }

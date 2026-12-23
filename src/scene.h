@@ -16,7 +16,7 @@ constexpr int GROUND_Y = 226;  // top of the grass
 enum Wx : uint8_t { WX_UNKNOWN, WX_CLEAR, WX_PARTLY, WX_CLOUDY, WX_FOG, WX_RAIN, WX_SNOW, WX_STORM };
 Wx wxKind(int code);  // WMO weather code, as Open-Meteo returns it (-1 = unknown)
 
-enum Room : uint8_t { ROOM_OUTSIDE, ROOM_LIVING, ROOM_BEDROOM, ROOM_DINING, ROOM_GAME, ROOM_COUNT };
+enum Room : uint8_t { ROOM_OUTSIDE, ROOM_LIVING, ROOM_BEDROOM, ROOM_DINING, ROOM_GAME, ROOM_KITCHEN, ROOM_COUNT };
 
 struct SkyInfo {
   int minute = 720;  // minutes after midnight

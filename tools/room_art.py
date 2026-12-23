@@ -10,7 +10,7 @@ A room is 160 x 120 pixels (the board shows each one as 2 x 2) in 15 colors, pal
 Entries 16 to 31 are the same 15 colors after dark; the board fades from one set to the other.
 Change any of them: a room brings its own colors.
 
-A drawn room takes the place of the app's one of the same name (living, bedroom, dining, game):
+A drawn room takes the place of the app's one of the same name (living, bedroom, dining, game, kitchen):
 rooms/<name>.aseprite (in the public build) or tools/mine/rooms/<name>.aseprite (only in yours).
 The next build puts it in the pack (make_pixel_pets.py pack).
 """
@@ -23,7 +23,7 @@ import aseprite  # noqa: E402
 
 USES = ["the window: see-through", "wall", "wall pattern", "trim", "window frame", "curtain", "curtain shade", "floor",
         "floor shade", "rug", "rug pattern", "wood", "wood shade", "lamp: glows after dark", "plant", "accent"]
-NOTES = """What each file is: the living room, the bedroom, the dining room and the game room.
+NOTES = """What each file is: the living room, the bedroom, the dining room, the game room and the kitchen.
 Keep the file names and the size (160 x 120).
 
 Good to know

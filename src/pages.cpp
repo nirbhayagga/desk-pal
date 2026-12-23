@@ -81,7 +81,7 @@ const char *const PICK_NAMES[PK_COUNT] = {"Auto", "On", "Off"};
 const char *const TAG_NAMES[TAG_COUNT] = {"Briefly", "Always"};
 const char *const NIGHT_NAMES[NM_COUNT] = {"Dim", "Clock only", "Off"};
 const char *const BRIGHT_NAMES[BR_COUNT] = {"Auto", "Low", "Medium", "High"};
-const char *const SCENE_NAMES[SC_COUNT] = {"Auto", "Shuffle", "Outside", "Living room", "Bedroom", "Dining room", "Game room"};
+const char *const SCENE_NAMES[SC_COUNT] = {"Auto", "Shuffle", "Outside", "Living room", "Bedroom", "Dining room", "Game room", "Kitchen"};
 const char *const KEY_ROWS[3] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
 
 uint32_t timeoutFor(Page p) {

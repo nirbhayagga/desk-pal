@@ -96,7 +96,7 @@ of code as well: these files only change how the existing ones look.
 
 # Drawing the rooms
 
-The four rooms (living, bedroom, dining, game) can be redrawn as well. Get them as Aseprite files,
+The five rooms (living, bedroom, dining, game, kitchen) can be redrawn as well. Get them as Aseprite files,
 with notes (`rooms.txt`):
 
 ```sh

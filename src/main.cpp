@@ -107,7 +107,7 @@ static uint32_t roomHeldUntil = 0;
 
 // Where the rooms are, left to right: the pet walks out the side toward the next one.
 static int roomOrder(Room r) {
-  static const uint8_t ORDER[ROOM_COUNT] = {0, 1, 4, 2, 3};  // outside, living, bedroom, dining, game
+  static const uint8_t ORDER[ROOM_COUNT] = {0, 1, 5, 2, 4, 3};  // outside, living, dining, kitchen, game, bedroom
   return ORDER[r];
 }
 static float lightF = -1;
@@ -759,11 +759,13 @@ static Room chooseRoomAlone(const tm &t, int minute, Wx k) {
     case SC_BEDROOM: return ROOM_BEDROOM;
     case SC_DINING: return ROOM_DINING;
     case SC_GAME: return ROOM_GAME;
+    case SC_KITCHEN: return ROOM_KITCHEN;
     case SC_SHUFFLE: return isNight(t) ? ROOM_BEDROOM : (Room)((minute / 120 + t.tm_yday) % ROOM_COUNT);
     default: break;
   }
   if (bedtime) return ROOM_BEDROOM;  // and half an hour before
   if ((minute >= 12 * 60 && minute < 12 * 60 + 40) || (minute >= 18 * 60 + 30 && minute < 19 * 60 + 15)) return ROOM_DINING;  // lunch, dinner
+  if ((minute >= cfg.wake && minute < cfg.wake + 45) || (minute >= 15 * 60 + 30 && minute < 16 * 60)) return ROOM_KITCHEN;  // breakfast, a snack
   const bool F = cfg.fahrenheit;
   const bool evening = minute >= weather.sunset + 60;
   const bool inside = k == WX_RAIN || k == WX_STORM || k == WX_SNOW ||  // cozy inside, watching it through the window
@@ -783,7 +785,7 @@ static bool roomFixed() { return roomTest >= 0 || roomHeld >= 0 || (cfg.scene !=
 static Room chooseRoom(const tm &t, int minute, Wx k) {
   const Room r = chooseRoomAlone(t, minute, k);
   if (roomFixed() || !(house::roomsTaken() >> r & 1) || (cfg.housePals == house::PALS_EACH && r == ROOM_BEDROOM)) return r;  // one each: both sleep in a bed
-  for (const Room o : {ROOM_LIVING, ROOM_GAME, ROOM_OUTSIDE, ROOM_DINING})
+  for (const Room o : {ROOM_LIVING, ROOM_GAME, ROOM_OUTSIDE, ROOM_KITCHEN, ROOM_DINING})
     if (o != r && !(house::roomsTaken() >> o & 1)) return o;
   return r;
 }
