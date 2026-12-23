@@ -93,3 +93,36 @@ python3 -I -B tools/prop_art.py check tools/mine/props/d_pizza.aseprite --previe
 
 The next `pio run` puts it in the pack. New things (a dish the menu doesn't have yet) need a line
 of code as well: these files only change how the existing ones look.
+
+# Drawing the rooms
+
+The four rooms (living, bedroom, dining, game) can be redrawn as well. Get them as Aseprite files,
+with notes (`rooms.txt`):
+
+```sh
+python3 -I -B tools/room_art.py export my-rooms
+```
+
+A room is 160 x 120 pixels; the board shows each pixel as 2 x 2. It has 15 colors of its own:
+
+- Palette entries **1 to 15** are the room by day. Draw with these.
+- Entry **0** (erase) is the window: the sky, the skyline and the weather show through it.
+- Entries **16 to 31** are the same 15 colors after dark, in the same order. The board fades from
+  one set to the other in the evening.
+- Entry **13** is lamp light: it stays bright after dark.
+
+Change any of the colors, by day and after dark: a drawn room brings its own. What the board puts
+in stays where it is: the pet beds, the game room's screen, the table at meals, the bowl and the
+can, and holiday decorations (`rooms.txt` has where). The pals walk along the bottom, and the clock
+is drawn over the top half.
+
+Put it in `rooms/<name>.aseprite` (in the public build) or `tools/mine/rooms/<name>.aseprite` (only
+in your own), and check it:
+
+```sh
+python3 -I -B tools/room_art.py check tools/mine/rooms/bedroom.aseprite
+python3 -I -B tools/room_art.py check tools/mine/rooms/bedroom.aseprite --preview bedroom.png
+```
+
+The next `pio run` puts it in the pack. A board needs this version of the app or a later one to
+show a redrawn room's own colors.

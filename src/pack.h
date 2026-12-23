@@ -22,9 +22,11 @@
 //     u16 flags (CF_*), u8 beam x and row (0: none), u8 colors, 3 bytes 0, u32 skyline (160x97
 //     4-bit skyline classes, raw, as in skyline.h), then up to 16 class colors: u8 class, u8 r, g, b,
 //     u8 day and night mix (0-255), u16 0
-//   art (8 + 4 * rooms bytes): u32 the Las Vegas skyline (as a city's), u8 rooms, 3 bytes 0, then u32
-//     per room (160x120 4-bit room classes, raw, in rooms.h's order). A built-in pack has none: the
-//     sky goes without buildings and the pal stays outside.
+//   art (8 + 4 * rooms bytes): u32 the Las Vegas skyline (as a city's), u8 rooms, u8 flags (1: each room
+//     has its RoomArt), 2 bytes 0, then u32 per room (160x120 4-bit room classes, raw, in rooms.h's
+//     order; with flag 1, followed by its 106-byte RoomArt as in rooms.h: where its window, lamp and
+//     game screen are, and its 16 day and night colors, so a redrawn room brings its own). A built-in
+//     pack has none: the sky goes without buildings and the pal stays outside.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -80,5 +82,6 @@ const City &city(int i);
 const uint8_t *citySky(int i);  // 160x97 skyline classes, 4 bits each
 const uint8_t *vegasSky();      // the same for Las Vegas, or nullptr
 const uint8_t *roomPx(int i);   // 160x120 room classes, 4 bits each, or nullptr
+const uint8_t *roomArt(int i);  // the pack's own RoomArt for it (rooms.h: its colors, window and lamp), or nullptr: the app's
 
 }  // namespace assets

@@ -20,8 +20,8 @@ if not fallback.exists() or fallback.stat().st_mtime < gen.stat().st_mtime:
     subprocess.run([py, "-I", "-B", str(gen), "build"], cwd=root, check=True)
 pack = root / ".pio" / "packs" / ("private.bin" if private else "public.bin")
 # Everything the pack is made from; a file added, changed or removed makes it again.
-inputs = [gen, root / "tools" / "pal_art.py", root / "tools" / "prop_art.py", root / "tools" / "aseprite.py",
-          *sorted((root / "pals").glob("*")), *sorted((root / "props").glob("*"))]
+inputs = [gen, *(root / "tools" / f for f in ("pal_art.py", "prop_art.py", "room_art.py", "aseprite.py")),
+          *(p for d in ("pals", "props", "rooms") for p in sorted((root / d).glob("*")))]
 if private:
     inputs += sorted(p for p in mine.parent.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
 stamp = "\n".join(f"{p.relative_to(root)} {p.stat().st_size} {p.stat().st_mtime_ns}" for p in inputs if p.is_file())

@@ -1407,7 +1407,8 @@ void sceneSet(const SkyInfo &s) {
 
   // Indoors: the room, lit by its lamps after dark.
   roomBits = s.room != ROOM_OUTSIDE && s.room < ROOM_COUNT ? assets::roomPx(s.room - 1) : nullptr;  // rooms.h: the same order
-  room = roomBits ? &ROOMS[s.room - 1] : nullptr;
+  const uint8_t *own = roomBits ? assets::roomArt(s.room - 1) : nullptr;  // a redrawn room has its own colors
+  room = !roomBits ? nullptr : own ? (const RoomArt *)own : &ROOMS[s.room - 1];
   if (!room) info.room = ROOM_OUTSIDE;  // no room art in the pack: the pal stays outside
   if (room) {
     const float nf = min(1.0f, nightF * 1.1f);

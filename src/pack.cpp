@@ -75,7 +75,7 @@ bool valid(const uint8_t *p, size_t avail) {
     if (sky && sky + 160u * 97 / 2 > total) return false;
     for (int i = 0; i < p[art + 4]; i++) {
       memcpy(&room, p + art + 8 + i * 4, 4);
-      if (room + 160u * 120 / 2 > total) return false;
+      if (room + 160u * 120 / 2 + (p[art + 5] & 1 ? 106u : 0u) > total) return false;
     }
   }
   return true;
@@ -178,6 +178,11 @@ int assets::cities() { return u16(26); }
 const assets::City &assets::city(int i) { return *(const City *)(base + u32(28) + constrain(i, 0, cities() - 1) * sizeof(City)); }
 const uint8_t *assets::citySky(int i) { return base + city(i).sky; }
 const uint8_t *assets::vegasSky() { return u32(60) && u32(u32(60)) ? base + u32(u32(60)) : nullptr; }
+const uint8_t *assets::roomArt(int i) {
+  const uint32_t art = u32(60);
+  return art && (base[art + 5] & 1) && i >= 0 && i < base[art + 4] ? base + u32(art + 8 + i * 4) + 160 * 120 / 2 : nullptr;
+}
+
 const uint8_t *assets::roomPx(int i) {
   const uint32_t art = u32(60);
   return art && i >= 0 && i < base[art + 4] ? base + u32(art + 8 + i * 4) : nullptr;

@@ -2508,11 +2508,15 @@ def pack_bytes(species, label, overrides=None, cities=(), art=False):
     if art:  # u32 skyline, u8 rooms, 3 bytes 0, u32 per room; each one raw, read straight from flash
         art_off = len(blob)
         blob += bytes(8 + 4 * len(ROOMS))
-        struct.pack_into("<IB", blob, art_off, len(blob), len(ROOMS))
+        struct.pack_into("<IBB", blob, art_off, len(blob), len(ROOMS), 1)  # 1: each room has its RoomArt
         blob += skyline_bytes()
-        for i, fn in enumerate(ROOMS.values()):
+        for i, (name, fn) in enumerate(ROOMS.items()):
             struct.pack_into("<I", blob, art_off + 8 + 4 * i, len(blob))
-            blob += room_bytes(fn)[0]
+            px, (glass, lamp, *scr) = room_bytes(fn)
+            day, night = ROOM_PALS[name]
+            blob += px + bytes([*glass, *lamp, *(scr[0] if scr else (0, 0, 0, 0)), *(v for c in day for v in c), *(v for c in night for v in c)])
+            while len(blob) % 4:
+                blob.append(0)
     props_hash = zlib.crc32(",".join(names).encode())
     struct.pack_into("<4sHHII", blob, 0, b"CYDP", 2, len(keys), len(blob), 0)
     struct.pack_into("<IIHHII24sI", blob, 16, HDR, props_off, len(ov), len(cities), cities_off, props_hash, label.encode()[:23], art_off)
@@ -2611,6 +2615,12 @@ def add_drawn_props(folder: Path):
     PROP_OVERRIDES.update(prop_art.overrides(folder, sys.modules[__name__]))
 
 
+def add_drawn_rooms(folder: Path):
+    """Rooms drawn in Aseprite: folder/<room>.aseprite (tools/room_art.py). They go in the pack with their colors."""
+    import room_art
+    room_art.use(folder, sys.modules[__name__])
+
+
 def use_mine():
     """Load tools/mine/pets_mine.py and let it change this module. False if there is none."""
     import importlib.util
@@ -2638,7 +2648,9 @@ if __name__ == "__main__":
         sys.path.insert(0, str(here))
         add_drawn(here.parent / "pals")
         add_drawn_props(here.parent / "props")
+        add_drawn_rooms(here.parent / "rooms")
         if mine:
             add_drawn(here / "mine" / "pals")
             add_drawn_props(here / "mine" / "props")
+            add_drawn_rooms(here / "mine" / "rooms")
         build_pack(Path(args[1]), "private" if mine else "public")
