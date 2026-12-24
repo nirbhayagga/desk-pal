@@ -27,7 +27,7 @@ letters in place of personal ones.
 - **Eight pals** (Snowball, Pepper, Bandit, Mango, Mochi, Jackpot, Biscuit, Fuzz). Feed them, give
   them drinks, dress them up, rename them; hold the clock to switch who's out.
 - **Fifteen skylines:** Las Vegas, New York, Los Angeles, San Francisco, Chicago, Houston,
-  Seattle, Tokyo, Kyoto, Agra, New Delhi, Mexico City, Paris, London and Dubai.
+  Seattle, Tokyo, Kyoto, Agra, New Delhi, Mexico City, Paris, London, Dubai, Sydney, Rome, Cairo and Rio de Janeiro, plus a beach and a cabin in the snow.
 - **Holidays:** Halloween and Christmas all month, New Year's Eve fireworks at midnight,
   Valentine's Day, St. Patrick's Day, Easter, the 4th of July, Thanksgiving and Lunar New Year,
   plus optional Catholic, Mexican and Indian calendars.

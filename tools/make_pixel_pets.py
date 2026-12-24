@@ -2063,6 +2063,196 @@ def city_dubai():
     return f
 
 
+def palm(f, x, top, lean=1, trunk=S_GOLD, leaf=S_TUR_B):
+    """A palm with its crown at logical row `top`, leaning `lean` pixels over its height."""
+    h = SB - R(top)
+    for k in range(h):
+        f.set(round(x - lean * (1 - k / h) ** 2 * 4), SB - 1 - k, trunk)
+    cx, cy = round(x - lean * 0), R(top)
+    for dx, dy in ((-7, 2), (-5, -2), (-2, -4), (2, -4), (5, -2), (7, 2), (-4, 4), (4, 4)):
+        n = max(abs(dx), abs(dy))
+        for k in range(n + 1):
+            f.set(cx + round(dx * k / n), cy + round(dy * k / n + (k / n) ** 2 * 2), leaf)
+    f.fill({(cx, cy), (cx - 1, cy + 1), (cx + 1, cy + 1)}, trunk)
+
+
+def pine(f, x, top, half, snow=False, kind=S_TUR_B):
+    """A fir: three tiers down from logical row `top`."""
+    t, h = R(top), SB - R(top)
+    f.fill(rect(x, SB - 3, x, SB - 1), S_GOLD)
+    for k in range(3):
+        y0 = t + k * h // 4
+        tier = triangle((x - half * (k + 2) / 4, y0 + h // 2.4), (x + half * (k + 2) / 4, y0 + h // 2.4), (x, y0))
+        f.fill(tier, kind)
+        if snow:
+            f.fill({(px, py) for px, py in tier if py <= y0 + 2 + k and (px + py) % 3}, S_WHEEL)
+
+
+def city_sydney():
+    f = city_frame()
+    filler(f, 60, 100, 84, 100, 11)  # the city behind the harbour
+    block(f, 70, 75, 70)
+    block(f, 80, 86, 76)
+    f.fill(rect(92, R(60), 92, R(84)), S_BLD)  # Sydney Tower: a gold pod on a thin stem
+    f.fill(rect(89, R(60), 95, R(64)), S_GOLD)
+    f.fill(rect(90, R(58), 94, R(59)), S_GOLD)
+    mast(f, 92, 50, 57)
+    # the Harbour Bridge: the arch, its deck, the hangers and the stone pylons
+    for x in range(100, 157):
+        t = (x - 128) / 28
+        top = 70 + 24 * t * t
+        f.fill(rect(x, R(round(top)), x, R(round(top)) + 1), S_RIM)
+        low = 80 + 14 * t * t
+        f.set(x, R(round(low)), S_RIM)
+        if x % 4 == 0:
+            f.fill(rect(x, R(round(top)), x, R(94)), S_RIM)
+    f.fill(rect(96, R(94), 159, R(95)), S_RIM)
+    for x0 in (96, 154):
+        f.fill(rect(x0, R(84), x0 + 5, SB - 1), S_SPHERE)
+        f.fill(rect(x0 + 1, R(82), x0 + 4, R(83)), S_SPHERE)
+    # the Opera House: shells on a platform, tallest in the middle
+    f.fill(rect(6, R(104), 62, SB - 1), S_GOLD)
+    for x0, w, top in ((8, 12, 92), (16, 16, 84), (28, 20, 76), (44, 14, 88), (52, 10, 95)):
+        shell = {(x, y) for x, y in ellipse(x0 + w, R(104), w, R(104) - R(top)) if x <= x0 + w and y <= R(104)}
+        f.fill(shell, S_SPHERE)
+        f.fill({(x, y) for x, y in shell if (x + 1, y) not in shell or (x - 1, y) not in shell or (x, y - 1) not in shell}, S_GLASS)
+    return f
+
+
+def city_rome():
+    f = city_frame()
+    ridge(f, 16, [(4, 18, 0.6), (2, 7, 1.4)])  # the hills
+    # the Colosseum: four tiers of arches, the outer wall higher on the left
+    for x in range(14, 97):
+        t = (x - 55) / 41
+        top = 74 + 5 * t * t + (0 if x < 60 else 9)
+        f.fill(rect(x, R(round(top)), x, SB - 1), S_SPHERE)
+    for tier, y in enumerate((80, 89, 98, 106)):
+        for x in range(17, 95, 6):
+            if tier == 0 and x >= 60:
+                continue
+            f.fill(rect(x, R(y), x + 2, R(y + 5)), S_GLASS)
+            f.set(x + 1, R(y) - 1, S_GLASS)
+    # St. Peter's: the dome on its drum, the lantern, the front below
+    f.fill(rect(112, R(98), 152, SB - 1), S_GOLD)
+    for x in range(115, 151, 5):
+        f.fill(rect(x, R(101), x + 1, R(110)), S_LIT)
+    f.fill(rect(122, R(86), 142, R(98)), S_GOLD)
+    dome(f, 132, 86, 11, S_TUR_B, 13)
+    f.fill(rect(130, R(68), 134, R(73)), S_GOLD)
+    f.fill(rect(132, R(63), 132, R(67)), S_GOLD)
+    f.fill(rect(131, R(65), 133, R(65)), S_GOLD)
+    # umbrella pines
+    for x, ly in ((4, 92), (104, 90), (156, 94)):
+        f.fill(rect(x, R(ly), x, SB - 1), S_BLD)
+        f.fill({(px, py) for px, py in ellipse(x, R(ly), 7, 4) if py <= R(ly) + 1}, S_NEON_C)
+    return f
+
+
+def city_cairo():
+    f = city_frame()
+    ridge(f, 8, [(3, 22, 0.3), (1.5, 9, 2.0)])  # the dunes
+    # the three pyramids of Giza, the far side of each in shade
+    for x, top, half in ((104, 52, 44), (56, 64, 34), (22, 84, 20)):
+        tri = triangle((x - half, SB), (x + half, SB), (x, R(top)))
+        f.fill(tri, S_GOLD)
+        f.fill({(px, py) for px, py in tri if px > x + (py - R(top)) * 0.18}, S_TUR_R)
+    f.fill({(104, R(52)), (103, R(53)), (104, R(53)), (105, R(53))}, S_SPHERE)  # what's left of its casing
+    # the Sphinx, looking east
+    f.fill(rect(128, R(104), 152, SB - 1), S_TUR_R)
+    f.fill(rect(148, R(96), 154, R(104)), S_GOLD)
+    f.fill(rect(147, R(98), 147, R(104)) | rect(155, R(98), 155, R(103)), S_TUR_R)
+    # date palms
+    for x, top, lean in ((6, 92, 1), (72, 96, -1), (124, 94, 1)):
+        palm(f, x, top, lean, S_BLD, S_TUR_B)
+    return f
+
+
+def city_rio():
+    f = city_frame()
+    ridge(f, 22, [(8, 20, 2.2), (3, 8, 0.5)])  # the hills around the bay
+    # Corcovado, with Christ the Redeemer on top
+    f.fill({(x, y) for x, y in ellipse(38, SB, 30, R(113) - R(58)) if y < SB}, S_MTN)
+    f.fill(rect(38, R(46), 38, R(57)), S_SPHERE)
+    f.fill(rect(32, R(49), 44, R(49)), S_SPHERE)
+    f.fill(rect(37, R(44), 39, R(45)), S_SPHERE)
+    f.fill(rect(36, R(57), 40, R(58)), S_LIT)
+    # Sugarloaf and the hill beside it, the cable between them
+    f.fill({(x, y) for x, y in ellipse(128, SB, 16, R(113) - R(60)) if y < SB}, S_TUR_R)
+    f.fill({(x, y) for x, y in ellipse(98, SB, 14, R(113) - R(88)) if y < SB}, S_TUR_R)
+    for x in range(100, 124):
+        f.set(x, R(round(87 - (x - 100) * 1.05 + ((x - 112) / 12) ** 2 * 3 - 3)), S_RIM)
+    f.fill(rect(110, R(78), 112, R(79)), S_NEON_Y)
+    # the beachfront
+    filler(f, 60, 92, 96, 106, 5)
+    filler(f, 142, 160, 98, 106, 9)
+    for x, top, lean in ((4, 96, 1), (150, 94, -1)):
+        palm(f, x, top, lean, S_BLD, S_TUR_B)
+    return f
+
+
+def scene_beach():
+    f = city_frame()
+    # the sea to the horizon, with a few whitecaps, and the sand in front
+    f.fill(rect(0, R(92), 159, SB - 1), S_NEON_C)
+    for x, y in ((12, 95), (40, 98), (66, 94), (96, 97), (120, 95), (146, 99), (28, 101), (84, 102), (134, 103)):
+        f.fill(rect(x, R(y), x + 4, R(y)), S_WHEEL)
+    for x in range(160):
+        h = 6 + 2.5 * math.sin(x / 17 + 1) + 1.2 * math.sin(x / 5)
+        f.fill(rect(x, round(SB - h), x, SB - 1), S_GOLD)
+    # a lighthouse on its rock
+    f.fill({(x, y) for x, y in ellipse(134, SB, 20, 12) if y < SB}, S_MTN)
+    taper(f, 134, 62, 102, 3, 5, S_SPHERE)
+    for y in (70, 82, 94):
+        taper(f, 134, y, y + 5, 3 + (y - 62) / 20, 3.3 + (y - 62) / 20, S_TUR_R)
+    f.fill(rect(130, R(58), 138, R(61)), S_BLD)
+    f.fill(rect(132, R(54), 136, R(57)), S_NEON_Y)
+    f.fill(triangle((130, R(53)), (138, R(53)), (134, R(49))), S_TUR_R)
+    # a sailboat
+    f.fill(rect(60, R(90), 74, R(91)), S_TUR_R)
+    f.fill(triangle((67, R(72)), (67, R(88)), (76, R(88))), S_SPHERE)
+    f.fill(triangle((66, R(76)), (66, R(88)), (60, R(88))), S_SPHERE)
+    # a parasol and a towel
+    f.fill(rect(34, R(100), 34, R(110)), S_BLD)
+    f.fill({(x, y) for x, y in ellipse(34, R(100), 9, 5) if y <= R(100)}, S_TUR_R)
+    f.fill({(x, y) for x, y in ellipse(34, R(100), 9, 5) if y <= R(100) and (x // 3) % 2}, S_SPHERE)
+    f.fill(rect(40, R(109), 52, R(110)), S_NEON_P)
+    for x, top, lean in ((8, 70, 1), (20, 82, -1), (100, 86, 1)):
+        palm(f, x, top, lean, S_BLD, S_TUR_B)
+    return f
+
+
+def scene_cabin():
+    f = city_frame()
+    peak(f, 40, 40, 46, snow=14)
+    peak(f, 112, 30, 54, snow=18)
+    peak(f, 150, 56, 30, snow=10)
+    ridge(f, 14, [(4, 16, 0.8), (2, 6, 2.0)], kind=S_TUR_B)  # the forest along the foot of them
+    for x, top, half in ((6, 78, 7), (20, 86, 6), (34, 80, 7), (118, 84, 7), (132, 76, 8), (148, 86, 6), (158, 80, 7)):
+        pine(f, x, top, half, snow=True)
+    # the log cabin: lit windows, snow on the roof, smoke from the chimney
+    f.fill(rect(58, R(92), 98, SB - 1), S_GOLD)
+    for y in range(94, 112, 3):
+        f.fill(rect(58, R(y), 98, R(y)), S_TUR_R)
+    f.fill(triangle((54, R(92)), (102, R(92)), (78, R(76))), S_SPHERE)
+    f.fill(rect(54, R(91), 102, R(92)), S_SPHERE)
+    f.fill(rect(90, R(72), 94, R(84)), S_TUR_R)
+    f.fill(rect(89, R(71), 95, R(71)), S_SPHERE)
+    for i, (x, y) in enumerate(((93, 67), (95, 63), (94, 59), (96, 55))):
+        f.fill(circle(x, R(y), 1 + i * 0.4), S_GLASS)
+    for x0 in (62, 86):
+        f.fill(rect(x0, R(97), x0 + 7, R(104)), S_WIN)
+        f.fill(rect(x0 + 3, R(97), x0 + 4, R(104)) | rect(x0, R(100), x0 + 7, R(100)), S_TUR_R)
+    f.fill(rect(74, R(98), 81, SB - 1), S_TUR_R)
+    f.set(80, R(105), S_NEON_Y)
+    f.fill(rect(72, R(88), 84, R(90)), S_NEON_Y)  # a string of lights under the eaves
+    # drifts in front
+    for x in range(160):
+        h = 3 + 1.5 * math.sin(x / 11) + math.sin(x / 4 + 2)
+        f.fill(rect(x, round(SB - h), x, SB - 1), S_WHEEL)
+    return f
+
+
 CITIES = {  # key: name, lat, lon, drawing, class colors, flags, beam
     "new_york": {"name": "New York", "lat": 40.71, "lon": -74.01, "draw": city_new_york,
                  "colors": {S_TUR_B: ((110, 180, 160), 0.7, 0.35), S_GOLD: ((170, 140, 110), 0.5, 0.15)}},
@@ -2093,6 +2283,27 @@ CITIES = {  # key: name, lat, lon, drawing, class colors, flags, beam
                "colors": {S_GOLD: ((200, 170, 110), 0.7, 0.45), S_TUR_B: ((70, 130, 170), 0.6, 0.3)}},
     "dubai": {"name": "Dubai", "lat": 25.20, "lon": 55.27, "draw": city_dubai,
               "colors": {S_MTN: ((222, 190, 140), 0.55, 0.2), S_WHEEL: ((235, 238, 245), 0.6, 0.55)}},
+    "sydney": {"name": "Sydney", "lat": -33.87, "lon": 151.21, "draw": city_sydney,
+               "colors": {S_SPHERE: ((250, 248, 240), 0.9, 0.5), S_GOLD: ((190, 150, 120), 0.7, 0.3), S_RIM: ((90, 96, 110), 0.7, 0.3),
+                          S_GLASS: ((170, 176, 190), 0.85, 0.3)}},
+    "rome": {"name": "Rome", "lat": 41.90, "lon": 12.50, "draw": city_rome,
+             "colors": {S_SPHERE: ((226, 200, 160), 0.85, 0.4), S_GOLD: ((236, 222, 196), 0.85, 0.45), S_TUR_B: ((120, 160, 170), 0.8, 0.35),
+                        S_NEON_C: ((60, 110, 70), 0.75, 0.2), S_GLASS: ((110, 84, 70), 0.8, 0.25), S_MTN: ((130, 140, 110), 0.4, 0.15)}},
+    "cairo": {"name": "Cairo", "lat": 30.04, "lon": 31.24, "draw": city_cairo,
+              "colors": {S_GOLD: ((230, 196, 130), 0.9, 0.35), S_TUR_R: ((186, 148, 96), 0.9, 0.25), S_MTN: ((222, 190, 140), 0.6, 0.2),
+                         S_TUR_B: ((70, 130, 70), 0.75, 0.2), S_SPHERE: ((250, 244, 226), 0.9, 0.5)}},
+    "rio": {"name": "Rio de Janeiro", "lat": -22.91, "lon": -43.17, "draw": city_rio,
+            "colors": {S_MTN: ((70, 130, 90), 0.6, 0.2), S_TUR_R: ((120, 110, 100), 0.75, 0.25), S_SPHERE: ((250, 250, 244), 0.9, 0.8),
+                       S_TUR_B: ((60, 150, 80), 0.75, 0.2)}},
+    # Places that aren't cities: at the poles, so no real place's weather picks them by being near.
+    "beach": {"name": "The beach", "lat": -90.0, "lon": 0.0, "draw": scene_beach,
+              "colors": {S_NEON_C: ((60, 160, 210), 0.9, 0.3), S_WHEEL: ((240, 250, 255), 0.9, 0.45), S_GOLD: ((240, 216, 160), 0.9, 0.3),
+                         S_SPHERE: ((250, 250, 246), 0.9, 0.5), S_TUR_R: ((226, 70, 70), 0.9, 0.4), S_TUR_B: ((50, 150, 80), 0.8, 0.2),
+                         S_MTN: ((120, 112, 110), 0.7, 0.2), S_NEON_P: ((255, 150, 190), 0.9, 0.3), S_NEON_Y: ((255, 236, 150), 0.6, 1.0)}},
+    "cabin": {"name": "A cabin in the snow", "lat": 90.0, "lon": 0.0, "draw": scene_cabin,
+              "colors": {S_MTN: ((130, 144, 176), 0.6, 0.2), S_WHEEL: ((246, 250, 255), 0.9, 0.5), S_TUR_B: ((40, 96, 70), 0.8, 0.2),
+                         S_GOLD: ((150, 100, 64), 0.85, 0.3), S_TUR_R: ((110, 70, 48), 0.85, 0.25), S_SPHERE: ((250, 252, 255), 0.9, 0.5),
+                         S_GLASS: ((200, 204, 214), 0.5, 0.25)}},
 }
 
 
