@@ -126,10 +126,11 @@ void button(int y0, int x, int y, int w, int h, const char *label, uint16_t colo
 
 void title(int y0, const char *s, const char *right = nullptr) {
   outlinedText(canvas, s, 4, 3 - y0, 2, C_YELLOW);
-  if (right) {
-    canvas.setTextSize(1);
+  canvas.setTextSize(2);
+  const int end = 4 + canvas.textWidth(s);
+  canvas.setTextSize(1);
+  if (right && 316 - canvas.textWidth(right) >= end + 6)  // a long name: the title alone
     outlinedText(canvas, right, 316 - canvas.textWidth(right), 7 - y0, 1, C_DIM);
-  }
 }
 
 // Text too wide for its space slides across and back, with a pause at each end.
