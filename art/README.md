@@ -151,4 +151,4 @@ That makes `pho.aseprite` (draw over it; the anchor dot is already where a dish'
 
 Files in `extras/` go in the public build, those in `tools/mine/extras/` only in yours. Dishes and
 drinks show up on the menu after the app's own, and hats at the end of the Hat list in Dress up. A
-pack takes 24 of these, and a menu page shows 24 dishes or drinks.
+pack takes 24 of these. A menu with more than twelve gets a More button.

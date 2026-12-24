@@ -719,7 +719,7 @@ def preview_props(out_dir):
     dd.rectangle([0, SKY_ROWS * 4, SKY_W * 4, (SKY_ROWS + 4) * 4], fill=(95, 168, 107))
     sk.save(out_dir / "skyline.png")
     for name, fn in ROOMS.items():
-        rf, _, _ = fn()
+        rf, *_ = fn()
         day, night = ROOM_PALS[name]
         for tag, pal in (("day", day), ("night", night)):
             im = Image.new("RGB", (ROOM_W * 4, ROOM_H * 4))

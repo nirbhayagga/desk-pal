@@ -28,7 +28,7 @@ const FoodItem ITEMS[] = {
     {"Jamaica", "agua de jamaica", PROP_K_JAMAICA, FOOD_DRINK, FT_MEX | FT_COLD},
     {"Hot cocoa", "hot cocoa", PROP_K_COCOA, FOOD_DRINK, FT_HOT},
 };
-constexpr int OWN = sizeof ITEMS / sizeof ITEMS[0], PER_KIND = 24;  // 24: what fits on a menu page
+constexpr int OWN = sizeof ITEMS / sizeof ITEMS[0], PER_KIND = 24;  // the menu pages through them, eleven at a time
 FoodItem all[OWN + assets::EXTRA_MAX];
 int N = 0;
 

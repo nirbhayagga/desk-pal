@@ -205,13 +205,35 @@ void drawMenu(int y0) {
 
 // Dishes or drinks, four to a row: the icon, then the name on one or two lines. What the pet
 // is craving gets a heart.
-constexpr int FOOD_Y = 22, FOOD_W = 79, FOOD_H = 33;
+constexpr int FOOD_Y = 22, FOOD_W = 79, FOOD_H = 33, FOOD_CELLS = 12;
+int foodPage = 0;  // more than twelve (a pack can add some): eleven to a page, and "More"
+// The item in a cell of the menu: -1 for none, -2 for "More".
+int foodCell(FoodKind k, int cell) {
+  const int n = foodKindCount(k);
+  if (cell < 0 || cell >= FOOD_CELLS) return -1;
+  if (n <= FOOD_CELLS) return cell < n ? cell : -1;
+  if (cell == FOOD_CELLS - 1) return -2;
+  const int i = foodPage * (FOOD_CELLS - 1) + cell;
+  return i < n ? i : -1;
+}
 void drawFood(int y0, FoodKind k) {
   title(y0, k == FOOD_DISH ? "What's for dinner?" : "Something to drink?");
   const Canvas cv = strip();
-  const int n = foodKindCount(k), want = craving();
-  for (int i = 0; i < n; i++) {
-    const int item = foodIndex(k, i), x = 2 + (i % 4) * FOOD_W, y = FOOD_Y + (i / 4) * FOOD_H;
+  const int want = craving();
+  if (foodPage * (FOOD_CELLS - 1) >= foodKindCount(k)) foodPage = 0;
+  for (int cell = 0; cell < FOOD_CELLS; cell++) {
+    const int i = foodCell(k, cell), x = 2 + (cell % 4) * FOOD_W, y = FOOD_Y + (cell / 4) * FOOD_H;
+    if (i == -1) continue;
+    if (i == -2) {
+      canvas.fillRoundRect(x, y - y0, FOOD_W - 2, FOOD_H - 2, 5, C_PANEL);
+      canvas.drawRoundRect(x, y - y0, FOOD_W - 2, FOOD_H - 2, 5, C_YELLOW);
+      canvas.setTextSize(1);
+      canvas.setTextColor(C_YELLOW);
+      canvas.setCursor(x + 20, y - y0 + 12);
+      canvas.print("More >");
+      continue;
+    }
+    const int item = foodIndex(k, i);
     const FoodItem &f = food(item);
     canvas.fillRoundRect(x, y - y0, FOOD_W - 2, FOOD_H - 2, 5, C_PANEL);
     canvas.drawRoundRect(x, y - y0, FOOD_W - 2, FOOD_H - 2, 5, item == want ? C_PINK : C_DIM);
@@ -1025,8 +1047,11 @@ void tap(int x, int y, uint32_t now) {
         return;
       }
       if (y < FOOD_Y) return;
-      const int i = ((y - FOOD_Y) / FOOD_H) * 4 + min(3, (x - 2) / FOOD_W);
-      if (i >= 0 && i < foodKindCount(k)) {
+      const int i = foodCell(k, ((y - FOOD_Y) / FOOD_H) * 4 + min(3, (x - 2) / FOOD_W));
+      if (i == -2) {
+        foodPage = (foodPage + 1) * (FOOD_CELLS - 1) < foodKindCount(k) ? foodPage + 1 : 0;
+        topDirty = true;
+      } else if (i >= 0) {
         petServe(foodIndex(k, i), now);
         pageClose();
       }
@@ -1128,6 +1153,7 @@ void tap(int x, int y, uint32_t now) {
 }  // namespace
 
 void pageOpen(Page p, uint32_t now) {
+  if (p != page && (p == PG_FOOD || p == PG_DRINKS)) foodPage = 0;
   if (cfgDirty && p != PG_SET1 && p != PG_SET2) {
     settingsSave();
     cfgDirty = false;
