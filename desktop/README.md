@@ -131,6 +131,9 @@ cmake --build build/desktop -j
 `desktop/stage.py` copies `src/` into the build folder before each build and makes the public
 art pack, letters and pages there, so a board build's private files never get in.
 
+A personal Windows build can update itself from your own update server, like the boards
+(`selfupdate.cpp`, [ota/README.md](../ota/README.md)).
+
 `-DDESK_RELEASES=owner/name` sets the GitHub repository the app checks for new versions (a fork's
 own); an empty one turns the check off.
 

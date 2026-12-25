@@ -18,6 +18,7 @@
 #include "netbg.h"
 #include "ota.h"
 #include "proc.h"
+#include "selfupdate.h"
 #include "settings.h"
 
 namespace net {
@@ -45,17 +46,19 @@ const char *status() { return "Using this computer's internet"; }
 // day, while "Tell me when a new version is out" (cfg.otaAuto) is on, and whenever Check for a
 // new version is pressed. A newer one shows on the settings page, as a tray menu item, and in
 // one notification per version. A personal build (DESK_PERSONAL) has no DESK_RELEASES and never
-// asks: a public release would replace her pals and letters with the public ones.
+// asks: a public release would replace her pals and letters with the public ones. A personal
+// Windows build with its own update channel (selfupdate.h) installs its updates instead.
 #ifndef DESK_RELEASES
 #define DESK_RELEASES ""
 #endif
 
 namespace {
-constexpr uint32_t FIRST_MS = 60 * 1000UL, EVERY_MS = 24 * 3600 * 1000UL;
+constexpr uint32_t FIRST_MS = 60 * 1000UL, EVERY_MS = 24 * 3600 * 1000UL, EVERY_SELF_MS = 6 * 3600 * 1000UL;
 
 struct Answer {
   bool ok = false;
   std::string msg, version, url;  // version and url: only for a newer release
+  uint32_t installed = 0;         // selfupdate: the build it just put in place
 };
 
 std::mutex answerMu;
@@ -90,8 +93,14 @@ std::string mine() {  // "0.2.0" from "0.2.0 (desktop)"
   return v.substr(0, v.find(' '));
 }
 
+uint32_t installedBefore = 0;  // read on the main thread before a check starts
+
 Answer ask() {  // blocks while curl runs
   Answer a;
+  if (selfup::enabled()) {
+    a.ok = selfup::run(a.msg, installedBefore, a.installed) >= 0;
+    return a;
+  }
   HTTPClient http;
   http.setConnectTimeout(8000);
   http.setTimeout(15000);
@@ -136,6 +145,15 @@ void take(const Answer &a) {  // on the main thread
   finished++;
   Serial.printf("ota: %s\n", lastMsg);
   if (!a.ok) return;  // a failed check keeps what an earlier one found
+  if (a.installed) {
+    Preferences p;
+    p.begin("deskota");
+    p.putUInt("got", a.installed);
+    p.end();
+    host::popup("Desk Pal updated itself", "It's restarting now.");
+    host::restart();  // saves, then starts the new app in this one's place
+    return;
+  }
   snprintf(newVer, sizeof newVer, "%s", a.version.c_str());
   snprintf(relUrl, sizeof relUrl, "%s", a.url.c_str());
   if (!newVer[0]) return;
@@ -150,6 +168,12 @@ void take(const Answer &a) {  // on the main thread
 
 void start() {  // curl can take seconds: it runs on a thread, and loop() picks up the answer
   if (asking.exchange(true)) return;
+  if (selfup::enabled()) {
+    Preferences p;
+    p.begin("deskota");
+    installedBefore = p.getUInt("got", 0);
+    p.end();
+  }
   std::thread([] {
     Answer a = ask();
     std::lock_guard<std::mutex> l(answerMu);
@@ -173,13 +197,13 @@ bool loop(uint32_t now) {
     }
   }
   if (cfg.otaAuto && !host::isHeadless() && (int32_t)(now - nextAsk) >= 0) {
-    nextAsk = now + EVERY_MS;
+    nextAsk = now + (selfup::enabled() ? EVERY_SELF_MS : EVERY_MS);
     start();
   }
   return false;  // true would mean "I got an update!"
 }
 
-bool enabled() { return DESK_RELEASES[0] && proc::available(); }
+bool enabled() { return (DESK_RELEASES[0] || selfup::enabled()) && proc::available(); }
 
 // Starts a check and returns; the answer shows up in lastMessage(), and checks() goes up by one.
 bool check(bool, char *msg, size_t n, void (*)(const char *, int)) {

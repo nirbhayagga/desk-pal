@@ -17,10 +17,18 @@
       build to the channel that profile's secrets.h names (OTA_CHANNEL), so each board gets a
       build with its own settings and board type (BOARD_E32). Skips a profile without OTA_URL,
       OTA_TOKEN or OTA_CHANNEL, and links the profile that was in use back at the end. --deploy
-      then runs `deploy`.
+      then runs `deploy`. A profile whose secrets.h also has DESK_OTA_CHANNEL and DESK_OTA_TOKEN
+      gets its personal Windows app built too (in a podman container, build/win-PROFILE/) and
+      staged to that channel, so the app updates itself along with the boards
+      (desktop/selfupdate.h). --no-app leaves the app out.
+
+  python3 -I -B tools/ota_publish.py stage-app CHANNEL EXE [--out DIR]
+      Stages a personal Windows app (desk-pal.exe) the same way: DIR/CHANNEL/ gets the exe, a
+      manifest naming it and the signature.
 
   python3 -I -B tools/ota_publish.py tokens
-      Sets the server's TOKENS secret from the profiles (each one's OTA_TOKEN and OTA_CHANNEL), through
+      Sets the server's TOKENS secret from the profiles (each one's OTA_TOKEN and OTA_CHANNEL, and
+      DESK_OTA_TOKEN and DESK_OTA_CHANNEL for its Windows app), through
       `npx wrangler secret put`, without showing them. It replaces the whole secret: a token that isn't
       in a profile stops working.
 
@@ -80,7 +88,34 @@ def linked_profile():
     return parts[parts.index("profiles") + 1] if "profiles" in parts[:-1] else None
 
 
-def release(names, deploy_after):
+WIN_IMAGE = "localhost/desk-pal-win"
+WIN_FILE = """FROM registry.fedoraproject.org/fedora:43
+RUN dnf install -y mingw64-gcc-c++ mingw64-zlib-static mingw64-winpthreads-static cmake make python3 && dnf clean all
+"""
+
+
+def build_win(name):
+    """The linked profile's personal Windows app, cross-compiled in a container. Returns the exe."""
+    if not shutil.which("podman"):
+        sys.exit("No podman on this computer: the Windows app can't be built here (--no-app leaves it out).")
+    if subprocess.run(["podman", "image", "exists", WIN_IMAGE]).returncode:
+        print("  making the build container (once)...")
+        run("podman", "build", "-q", "-t", WIN_IMAGE, "-", input=WIN_FILE, text=True, stdout=subprocess.DEVNULL)
+    out = f"build/win-{name}"
+    log = ROOT / "build" / f"win-{name}.log"
+    log.parent.mkdir(exist_ok=True)
+    with open(log, "w") as f:  # the private repo sits where the profile's links point from /src
+        built = subprocess.run(
+            ["podman", "run", "--rm", "--security-opt", "label=disable", "-v", f"{ROOT}:/src", "-v", f"{PRIVATE}:/{PRIVATE.name}",
+             "-w", "/src", WIN_IMAGE, "bash", "-c",
+             f"mingw64-cmake -S desktop -B {out} -DDESK_FETCH_SDL=ON -DDESK_PERSONAL=ON && cmake --build {out} -j"],
+            stdout=f, stderr=subprocess.STDOUT)
+    if built.returncode:
+        sys.exit(f"The Windows app for {name} failed to build: see {log}")
+    return ROOT / out / "desk-pal.exe"
+
+
+def release(names, deploy_after, with_app=True):
     folder = PRIVATE / "profiles"
     every = sorted(p.name for p in folder.iterdir() if (p / "secrets.h").exists()) if folder.is_dir() else []
     for n in names:
@@ -96,7 +131,9 @@ def release(names, deploy_after):
             todo.append((n, secret("OTA_CHANNEL", s)))
     if not todo:
         sys.exit("Nothing to release.")
-    channels = [c for _, c in todo]
+    apps = {n: secret("DESK_OTA_CHANNEL", folder / n / "secrets.h") for n, _ in todo
+            if with_app and secret("DESK_OTA_CHANNEL", folder / n / "secrets.h") and secret("DESK_OTA_TOKEN", folder / n / "secrets.h")}
+    channels = [c for _, c in todo] + list(apps.values())
     if len(set(channels)) != len(channels):
         sys.exit(f"Two profiles share a channel ({', '.join(channels)}): each board needs its own.")
     pio = shutil.which("pio") or str(Path.home() / ".platformio" / "penv" / "bin" / "pio")
@@ -115,6 +152,9 @@ def release(names, deploy_after):
                 print("\n".join((built.stdout + built.stderr).splitlines()[-30:]))
                 sys.exit(f"The build for {n} failed.")
             stage(channel, "app", None, False)
+            if n in apps:
+                print(f"== {n}'s Windows app (channel {apps[n]})")
+                stage_app(apps[n], build_win(n), None)
     finally:
         if before and linked_profile() != before:
             subprocess.run([*profile, "use", before], cwd=ROOT, stdout=subprocess.DEVNULL)
@@ -126,11 +166,12 @@ def release(names, deploy_after):
 def tokens():
     out = {}
     for s in sorted((PRIVATE / "profiles").glob("*/secrets.h")):
-        token, channel = secret("OTA_TOKEN", s), secret("OTA_CHANNEL", s)
-        if token and channel:
-            if token in out:
-                sys.exit("Two profiles have the same OTA_TOKEN: each board needs its own.")
-            out[token] = channel
+        for pre in ("", "DESK_"):  # the board's, and its Windows app's
+            token, channel = secret(pre + "OTA_TOKEN", s), secret(pre + "OTA_CHANNEL", s)
+            if token and channel:
+                if token in out:
+                    sys.exit("Two tokens are the same: each board and each app needs its own.")
+                out[token] = channel
     if not out:
         sys.exit("No profile has an OTA_TOKEN and an OTA_CHANNEL.")
     print(f"Setting TOKENS for: {', '.join(sorted(out.values()))}")
@@ -190,12 +231,34 @@ def stage(channel, env, out, force):
                      "ones would lose them by installing it and stop updating. Add them to src/secrets.h "
                      "and build again, or pass --force if every board has its own set on the phone page.")
 
+    write_channel(channel, out, {"channel": channel, "build": build, "version": version},
+                  {"app": (app, f"app-{build}.bin"), "pack": (pack, f"pack-{sha(pack)[:12]}.bin")})
+
+
+def stage_app(channel, exe, out):
+    """A personal Windows app for its own channel (desktop/selfupdate.h)."""
+    exe = Path(exe)
+    if not re.fullmatch(r"[a-z0-9-]{1,32}", channel):
+        sys.exit("A channel is 1-32 lowercase letters, digits or dashes.")
+    if not KEY.exists():
+        sys.exit(f"No signing key at {KEY}. Run: python3 -I -B tools/ota_publish.py keygen")
+    if not exe.exists():
+        sys.exit(f"No {exe}.")
+    blob = exe.read_bytes()
+    m = re.search(rb"desk-build (\d{10})\x00", blob)
+    if not m or channel.encode() + b"\x00" not in blob or b"BEGIN PUBLIC KEY" not in blob:
+        sys.exit(f"{exe} wasn't built to update itself from channel {channel!r}: its profile's secrets.h needs "
+                 "DESK_OTA_CHANNEL and DESK_OTA_TOKEN (and OTA_URL and OTA_PUBKEY), and the build needs -DDESK_PERSONAL=ON.")
+    build = int(m.group(1))
+    version = f"{(ROOT / 'VERSION').read_text().strip()} ({build})"
+    write_channel(channel, out, {"channel": channel, "build": build, "version": version}, {"exe": (exe, f"desk-pal-{build}.exe")})
+
+
+def write_channel(channel, out, manifest, files):
     folder = (Path(out) if out else BUILDS) / channel
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    files = {"app": (app, f"app-{build}.bin"), "pack": (pack, f"pack-{sha(pack)[:12]}.bin")}
-    manifest = {"channel": channel, "build": build, "version": version}
     for part, (src, name) in files.items():
         shutil.copyfile(src, folder / name)
         manifest[part] = {"file": name, "size": src.stat().st_size, "sha256": sha(src)}
@@ -211,7 +274,7 @@ def stage(channel, env, out, force):
                 capture_output=True)
         finally:
             sig.unlink()
-    print(f"Staged {version} for channel {channel!r} in {folder}:")
+    print(f"Staged {manifest['version']} for channel {channel!r} in {folder}:")
     for name in sorted(p.name for p in folder.iterdir()):
         print(f"  {name}  {(folder / name).stat().st_size} bytes")
 
@@ -285,6 +348,11 @@ def main():
     rl = sub.add_parser("release")
     rl.add_argument("profiles", nargs="*")
     rl.add_argument("--deploy", action="store_true")
+    rl.add_argument("--no-app", action="store_true")
+    sa = sub.add_parser("stage-app")
+    sa.add_argument("channel")
+    sa.add_argument("exe")
+    sa.add_argument("--out")
     dp = sub.add_parser("deploy")
     dp.add_argument("--url")
     ck = sub.add_parser("check")
@@ -301,7 +369,9 @@ def main():
                 sys.exit("--deploy publishes ota/builds/, so it can't go with --out.")
             deploy(None)
     elif a.cmd == "release":
-        release(a.profiles, a.deploy)
+        release(a.profiles, a.deploy, not a.no_app)
+    elif a.cmd == "stage-app":
+        stage_app(a.channel, a.exe, a.out)
     elif a.cmd == "deploy":
         deploy(a.url)
     else:

@@ -77,6 +77,25 @@ To check it from a computer, connect the board over USB and run `python3 -I -B t
 (it only checks) or `tools/cyd.py "ota install"`. Its log lines start with `ota:`.
 `python3 -I -B tools/ota_publish.py check URL` checks the server alone.
 
+## The Windows app updates itself too
+
+A personal Windows build (`-DDESK_PERSONAL=ON`, [desktop/README.md](../desktop/README.md)) can take
+its updates from the same server, so the app and the boards change together. Give the app a
+channel and a token of its own in the profile's `secrets.h`:
+
+```c
+#define DESK_OTA_CHANNEL "gift-desk"
+#define DESK_OTA_TOKEN "<a new token, made as in step 2>"
+```
+
+Then run `python3 -I -B tools/ota_publish.py tokens` once (the server learns the new token), and
+`release --deploy` as before: it also builds that profile's `desk-pal.exe` in a podman container
+(`build/win-PROFILE/`) and stages it. Hand the first one over by hand; after that the app checks a
+minute after it starts and every six hours, takes only a manifest signed with your key for its own
+channel, checks the download against the manifest's hash, renames itself to `desk-pal.exe.old`,
+puts the new one in its place and restarts. It has to sit in a folder it can write to (not inside
+the zip). The public app and the Linux and macOS builds never update themselves.
+
 ## Good to know
 
 - A board only installs from its own channel. Build each profile with its own `OTA_CHANNEL`.

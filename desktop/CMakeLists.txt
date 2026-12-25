@@ -115,7 +115,7 @@ endif()
 
 # ---- the app ----
 set(DESK_SOURCES
-  desk.cpp roam.cpp wins.cpp net_desk.cpp netbg_desk.cpp houseudp_desk.cpp proc.cpp
+  desk.cpp roam.cpp wins.cpp net_desk.cpp netbg_desk.cpp houseudp_desk.cpp proc.cpp selfupdate.cpp
   shim/shim.cpp shim/tft.cpp shim/net_shims.cpp shim/glcdfont.cpp)
 add_executable(desk-pal WIN32 MACOSX_BUNDLE ${FW_SOURCES} ${DESK_SOURCES})
 add_dependencies(desk-pal stage)
@@ -150,7 +150,7 @@ else()
 endif()
 if(WIN32)
   enable_language(RC)
-  target_link_libraries(desk-pal PRIVATE ws2_32 dwmapi)
+  target_link_libraries(desk-pal PRIVATE ws2_32 dwmapi bcrypt)
   target_link_options(desk-pal PRIVATE -static)  # one .exe, no DLLs to carry around
   configure_file(app.rc.in ${CMAKE_CURRENT_BINARY_DIR}/app.rc @ONLY)  # the version from VERSION
   target_sources(desk-pal PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/app.rc)
