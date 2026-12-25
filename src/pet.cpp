@@ -550,19 +550,19 @@ void petEnterFrom(int side, uint32_t now) {
   toBed = false;
   leaving = false;
   x = side < 0 ? -petW() : side > 0 ? bandW : random(2) ? -petW() : bandW;
-  walkTo((bandW - petW()) / 2 + random(-50, 51), ACT_WALK, now);
+  walkTo((bandW - petW()) / 2 + random(-50, 51), holding ? ACT_CARRY : ACT_WALK, now);
   mateEnter(side, comingBack, now);
 }
 
-bool petLeave(bool right, uint32_t now) {
-  if (mode == SLEEP || hosting || holding || leaving || away) return false;
+bool petLeave(bool right, uint32_t now, bool carry) {
+  if (mode == SLEEP || hosting || (holding && !carry) || leaving || away) return false;
   queued = 0;
   toBed = false;
   leaving = true;
   targetX = right ? bandW + 2 : -petW() - 2;  // past the edge: walkTo would stop at it
   mode = WALK;
   faceLeft = !right;
-  play(ACT_WALK, now);
+  play(holding ? ACT_CARRY : ACT_WALK, now);  // an unread letter comes along to the next room
   mateLeave(right, now);
   return true;
 }
@@ -929,7 +929,7 @@ void petDrawPal(TFT_eSprite &band, const PalLook &l, uint32_t now) {
   const PropId h = petHatProp(l.skin, a);
   if (h != PROP_COUNT) putProp(c, h, px + p.headX * s, py + p.headY * s, flip);
   if (rain && a != ACT_SLEEP && h == PROP_COUNT && !sceneIndoors()) putProp(c, PROP_UMBRELLA, px + p.headX * s, py + (p.headY + 1) * s);
-  if (l.letter && a != ACT_CARRY && a != ACT_READ && a != ACT_SLEEP && a != ACT_EAT && a != ACT_DRINK)
+  if (l.letter && a != ACT_CARRY && a != ACT_READ && a != ACT_SLEEP && a != ACT_EAT && a != ACT_DRINK && a != ACT_DINE)
     putProp(c, PROP_ENVELOPE, px + p.handX * s, py + p.handY * s);
   if (l.bedX >= 0) sceneBedFront(c, l.bedX);  // tucked in
   if (a == ACT_DRINK) {

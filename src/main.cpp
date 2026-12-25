@@ -983,7 +983,7 @@ static void minuteTick(const tm &t, uint32_t now) {
   petSetCold(weather.ok && (weather.temp <= (F ? 50 : 10) || k == WX_SNOW));
 
   // A new room: the pet walks out toward it (the loop switches rooms once it's gone), or, when it
-  // can't (asleep, a guest over, a letter in its paws), the room changes around it.
+  // can't (asleep, a guest over), the room changes around it. A letter in its paws comes along.
   const Room r = chooseRoom(t, minute, k);
   bool moved = false;
   if (!roomSet) {
@@ -992,7 +992,7 @@ static void minuteTick(const tm &t, uint32_t now) {
   } else if (roomNext >= 0) {
     roomNext = r;  // still on its way out
   } else if (r != room && !petLeaving()) {  // leaving: to the other board, so the room waits
-    if (!screenOff && !clockOnly && petLeave(roomOrder(r) > roomOrder(room), now)) {
+    if (!screenOff && !clockOnly && petLeave(roomOrder(r) > roomOrder(room), now, true)) {
       roomNext = r;
       roomLeftAt = now;
     } else {

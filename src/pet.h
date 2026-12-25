@@ -30,7 +30,7 @@ void petHoldLetter(bool hold);  // shows the letter in its paws (a letter waitin
 bool petLetterTapped();         // she tapped it while it held a letter (once per tap)
 void petEnter(uint32_t now);    // walks in from the side (a new room)
 void petEnterFrom(int side, uint32_t now);  // from the left (-1), the right (1) or either (0)
-bool petLeave(bool right, uint32_t now);    // walks off that side, to the next room; false if it can't now
+bool petLeave(bool right, uint32_t now, bool carry = false);  // walks off that side, to the next room (carry: even with a letter in its paws); false if it can't now
 bool petLeaving();              // walking out (until petEnterFrom, or something else to do)
 bool petOffstage();             // walked all the way out
 // Next door, on the other board of a house (house.h): it isn't drawn and does nothing here.
