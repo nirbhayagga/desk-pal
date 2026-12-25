@@ -23,6 +23,7 @@ struct Mate {
   float x = 0, speed = 42;
   int target = 0, lookDir = -1, bedX = -1;
   bool faceLeft = false, leaving = false, toBed = false;
+  bool meal = false;  // on its way to a meal with the pet, or at it (mateMeal)
   Act act = ACT_IDLE;
   int frame = 0, loops = 0;
   Act queue[2];
@@ -85,10 +86,12 @@ void next(Mate &m, uint32_t now) {
     m.queued--;
     oneShot(m, a, now);
   } else if (m.toBed) {
+    m.meal = false;
     m.toBed = false;
     m.mode = SLEEP;
     play(m, ACT_SLEEP, now);
   } else {
+    m.meal = false;
     toIdle(m, now);
   }
 }
@@ -122,7 +125,26 @@ int beside(Mate &m, int p, int gap = 70) {
     if (freeSpot(m, tx) && (best < 0 || abs(tx - m.x) < abs(best - m.x))) best = tx;
     if (k == 1 && best >= 0) break;  // two steps away only when there's no room closer
   }
+  if (best >= 0) return best;
+  for (int tx = MIN_X; tx <= MAX_X; tx += 4)  // none of those: the closest free spot anywhere, not on top of the other one
+    if (abs(tx - p) >= gap && freeSpot(m, tx) && (best < 0 || abs(tx - m.x) < abs(best - m.x))) best = tx;
   return best >= 0 ? best : constrain(p + (p < 128 ? gap : -gap), MIN_X, MAX_X);
+}
+
+// A meal sends everyone to a spot around the middle, where the pet is headed. If the pet stopped
+// somewhere else (she touched it on its way, or it came wandering back), that spot may be right
+// where it stands: then this one takes its meal to a free spot next to it.
+bool mealCrowded(Mate &m) {
+  if (!petAway() && abs(petGoal() - (int)m.x) < NEAR) return true;
+  const Mate &o = other(m);
+  return &m != mates && around(o) && abs(goal(o) - (int)m.x) < APART - 12;
+}
+
+bool mealMove(Mate &m, uint32_t now) {  // true: it's walking to another spot, with what it was going to have
+  const int tx = beside(m, petAway() ? goal(other(m)) : petGoal());
+  if (!freeSpot(m, tx) || abs(tx - (int)m.x) < 2) return false;
+  walkTo(m, tx, now);
+  return true;
 }
 
 // Its bed: the pet's is the first, theirs are to the left of it, in the order they're listed.
@@ -131,6 +153,7 @@ int bedSpot(const Mate &m) { return constrain(m.bedX - W / 2, MIN_X, MAX_X); }
 bool inBed(const Mate &m) { return m.bedX >= 0 && (m.mode == SLEEP || m.act == ACT_WAKE) && abs((int)m.x - bedSpot(m)) < 2; }
 
 void drop(Mate &m) {  // whatever it was doing
+  m.meal = false;
   m.queued = 0;
   m.toBed = false;
   m.pressed = false;
@@ -232,7 +255,7 @@ void startMoment(Mate &m, int what, uint32_t now) {
   momentStep = 0;
   momentAt = now;
   petHost(true);
-  const int tx = beside(m, petX(), what == M_HUG ? 46 : 64);
+  const int tx = beside(m, petGoal(), what == M_HUG ? 46 : 64);  // where the pet stops, if it's still walking
   walkTo(m, tx, now);
   Mate &o = other(m);  // the third one makes room
   if (around(o) && o.mode != SLEEP && o.mode != PETTING && abs(goal(o) - m.target) < APART) {
@@ -435,6 +458,7 @@ void update(Mate &m, int want, uint32_t now, float dt) {
       if ((step > 0 && m.x >= m.target) || (step < 0 && m.x <= m.target)) {
         m.x = m.target;
         if (!m.leaving) {
+          if (m.meal && m.queued && mealCrowded(m) && mealMove(m, now)) break;  // the pet is standing in its spot
           next(m, now);
         } else if (want < 0) {
           nobody(m);
@@ -445,6 +469,15 @@ void update(Mate &m, int want, uint32_t now, float dt) {
       }
       break;
     }
+    case ONESHOT:  // eating, and the pet came to stand right here: over a bit, and it starts again
+      if (m.meal && m.queued == 1 && mealCrowded(m)) {
+        const Act having = m.act;
+        m.queue[1] = m.queue[0];
+        m.queue[0] = having;
+        m.queued = 2;
+        if (!mealMove(m, now)) m.queue[0] = m.queue[1], m.queued = 1;
+      }
+      break;
     case SLEEP:
       if (!petSleepTime(now)) {
         oneShot(m, ACT_WAKE, now);
@@ -513,6 +546,7 @@ void mateMeal(Act first, Act after, uint32_t now) {
   for (int k = 0; k < n; k++) {
     Mate &m = *nth(k);
     drop(m);
+    m.meal = true;
     m.queued = 2;
     m.queue[0] = first;
     m.queue[1] = after;

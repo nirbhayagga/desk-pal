@@ -859,7 +859,11 @@ void petUpdate(uint32_t now) {
   // Behavior.
   switch (mode) {
     case IDLE:
-      if (leaving) {
+      if (leaving && abs(targetX - (int)x) >= 2) {  // she stopped it on its way out (a touch): on it goes, after the others
+        mode = WALK;
+        faceLeft = targetX < x;
+        play(holding ? ACT_CARRY : ACT_WALK, now);
+      } else if (leaving) {
         idleUntil = now + 1000;  // out of sight, waiting for the next room
       } else if (wantSleep) {
         toSleep(now);
