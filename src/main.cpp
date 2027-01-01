@@ -535,16 +535,20 @@ static void gotMessage(const netbg::Incoming &in, uint32_t now, bool night) {
 
 bool appHeartsOn() { return cfg.ntfyOn && cfg.ntfyServer[0] && cfg.ntfyReply[0]; }
 
-void appSendNote(const char *text) {  // "" is a heart
+bool appSendNote(const char *text) {  // "" is a heart
   static uint32_t last = 0;
   const uint32_t now = millis();
-  if (last && now - last < 10000) return;  // one at a time
+  if (last && now - last < 10000) {  // one at a time
+    if (text[0]) petSay("One sec, the last one is going.", now, 3000);
+    return false;
+  }
   last = now;
   char from[40];
   toUtf8(cfg.owner, from, sizeof from);
   netbg::sendNote(from, text);
   petAct(ACT_LOVE, now);
   sound::play(sound::SENT);
+  return true;
 }
 
 void appSendHeart() { appSendNote(""); }

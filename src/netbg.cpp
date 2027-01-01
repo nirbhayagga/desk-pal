@@ -15,7 +15,7 @@ enum JobKind : uint8_t { J_WEATHER, J_HEART };
 struct Job {
   JobKind kind;
   char from[40];
-  char text[48];  // a note; "" is a heart
+  char text[84];  // a note (pages: up to 80 letters); "" is a heart
 };
 struct WeatherAnswer {
   Weather w;
@@ -211,7 +211,7 @@ void task(void *) {
 }  // namespace
 
 void netbg::begin() {
-  jobs = xQueueCreate(4, sizeof(Job));
+  jobs = xQueueCreate(3, sizeof(Job));
   weatherQ = xQueueCreate(1, sizeof(WeatherAnswer));
   heartQ = xQueueCreate(1, sizeof(bool));
   msgQ = xQueueCreate(2, sizeof(Incoming));

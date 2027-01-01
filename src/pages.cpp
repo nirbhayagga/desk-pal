@@ -56,10 +56,12 @@ tm editT = {};       // the Time page's working copy
 Page timeBack = PG_SET2;
 bool timeFromSettings = false;
 int inboxIdx[64], inboxN = 0, inboxPage = 0;
-// Letters, Send: a heart, then the short notes (defaults.h), four to a page.
+// Letters, Send: a heart, a note typed on the keyboard, then the short notes (defaults.h), four
+// to a page.
 const char *const QUICK[] = {QUICK_NOTES};
-constexpr int QUICK_N = sizeof QUICK / sizeof QUICK[0], SEND_N = QUICK_N + 1;
+constexpr int QUICK_N = sizeof QUICK / sizeof QUICK[0], SEND_N = QUICK_N + 2, NOTE_MAX = 80;
 int sendPage = 0;
+char noteBuf[NOTE_MAX + 1] = "";  // the note being typed (PG_WRITE: the name keyboard, with . ? !)
 int letterNo = -1, msgNo = -1, letterPage = 0, letterPages = 1;  // a letter, or a message (messages.h)
 uint16_t letterStart[32];
 bool letterFromInbox = false;
@@ -91,7 +93,7 @@ const char *const KEY_ROWS[3] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
 uint32_t timeoutFor(Page p) {
   switch (p) {
     case PG_NONE: case PG_CARD: case PG_PHONE: case PG_TOUR: return 0;
-    case PG_NAME: case PG_TIME: return 120000;
+    case PG_NAME: case PG_TIME: case PG_WRITE: return 120000;
     case PG_LETTER: return 300000;
     default: return 45000;
   }
@@ -418,15 +420,23 @@ void drawKeyboard(int y0) {
   canvas.drawRoundRect(6, 2 - y0, 308, 27, 6, C_YELLOW);
   canvas.setTextSize(2);
   canvas.setCursor(14, 8 - y0);
-  if (nameBuf[0]) {
+  const bool note = page == PG_WRITE;
+  const char *buf = note ? noteBuf : nameBuf;
+  if (buf[0]) {
+    const int len = strlen(buf);
     canvas.setTextColor(C_YELLOW);
-    canvas.print(nameBuf);
+    if (len > 23) {  // a long note: its end, where she's typing
+      canvas.print("..");
+      canvas.print(buf + len - 21);
+    } else {
+      canvas.print(buf);
+    }
     canvas.setTextColor(C_TEXT);
     canvas.print("_");
   } else {
     canvas.setTextColor(C_DIM);
-    canvas.print(ownerName ? "Your name" : "Name for ");
-    if (!ownerName) canvas.print(skinName(petSkin()));
+    canvas.print(note ? "Your note" : ownerName ? "Your name" : "Name for ");
+    if (!note && !ownerName) canvas.print(skinName(petSkin()));
   }
   char k[2] = {0, 0};
   for (int row = 0; row < 3; row++) {
@@ -438,6 +448,15 @@ void drawKeyboard(int y0) {
   }
   button(y0, 1, 90, 46, 26, shiftOn ? "ABC" : "abc", C_DIM, 4);
   button(y0, 273, 90, 46, 26, "Del", C_DIM, 4);
+  if (note) {
+    button(y0, 1, 119, 74, 26, "Cancel", C_DIM, 4);
+    button(y0, 78, 119, 30, 26, ".", C_TEXT, 4);
+    button(y0, 111, 119, 30, 26, "?", C_TEXT, 4);
+    button(y0, 144, 119, 30, 26, "!", C_TEXT, 4);
+    button(y0, 177, 119, 72, 26, "space", C_DIM, 4);
+    button(y0, 252, 119, 67, 26, "Send", C_PINK, 4);
+    return;
+  }
   button(y0, 1, 119, 96, 26, "Cancel", C_DIM, 4);
   button(y0, 100, 119, 120, 26, "space", C_DIM, 4);
   button(y0, 223, 119, 96, 26, "Save", C_PINK, 4);
@@ -658,8 +677,10 @@ void drawSend(int y0) {
     if (k == 0) {
       drawHeartOutlined(cv, 8, y + 6 - y0, 1, C_PINK);
       outlinedText(canvas, "A heart", 24, y + 4 - y0, 2, C_PINK);
+    } else if (k == 1) {
+      outlinedText(canvas, "Write a note...", 8, y + 4 - y0, 2, C_YELLOW);
     } else {
-      outlinedText(canvas, QUICK[k - 1], 8, y + 4 - y0, 2, C_TEXT);
+      outlinedText(canvas, QUICK[k - 2], 8, y + 4 - y0, 2, C_TEXT);
     }
   }
   const bool prev = sendPage > 0, next = (sendPage + 1) * 4 < SEND_N;
@@ -954,7 +975,56 @@ void step(int row, int dir, int count, uint32_t now) {
   topDirty = true;
 }
 
+// The keyboard while it writes a note (PG_WRITE): the letters as for a name, a bottom row with
+// . ? ! on it, and a capital only at the start of a sentence.
+void noteTap(int x, int y, uint32_t now) {
+  int len = strlen(noteBuf);
+  char ch = 0;
+  if (y < 31) return;
+  if (y < 60) {
+    if (x >= 1 && (x - 1) / 32 < 10) ch = KEY_ROWS[0][(x - 1) / 32];
+  } else if (y < 89) {
+    if (x >= 17 && (x - 17) / 32 < 9) ch = KEY_ROWS[1][(x - 17) / 32];
+  } else if (y < 118) {
+    if (x < 48) {
+      shiftOn = !shiftOn;
+    } else if (x >= 272) {
+      if (len) noteBuf[--len] = 0;
+      shiftOn = !len;
+    } else if ((x - 48) / 32 < 7) {
+      ch = KEY_ROWS[2][(x - 48) / 32];
+    }
+  } else if (x < 76) {
+    pageOpen(PG_SEND, now);  // cancel
+    return;
+  } else if (x < 110) {
+    ch = '.';
+  } else if (x < 143) {
+    ch = '?';
+  } else if (x < 176) {
+    ch = '!';
+  } else if (x < 250) {
+    ch = ' ';
+  } else {
+    while (len && noteBuf[len - 1] == ' ') noteBuf[--len] = 0;
+    if (len && appSendNote(noteBuf)) pageClose();  // too soon after the last one: it stays, to tap again
+    return;
+  }
+  if (!ch || len >= NOTE_MAX) return;
+  const bool mark = ch == '.' || ch == '?' || ch == '!';
+  if ((ch == ' ' || mark) && !len) return;                  // not at the start
+  if (ch == ' ' && noteBuf[len - 1] == ' ') return;         // one space at a time
+  noteBuf[len++] = mark || ch == ' ' || shiftOn ? ch : (char)tolower(ch);
+  noteBuf[len] = 0;
+  const char before = len > 1 ? noteBuf[len - 2] : 0;
+  shiftOn = ch == ' ' && (before == '.' || before == '?' || before == '!');
+}
+
 void keyTap(int x, int y, uint32_t now) {
+  if (page == PG_WRITE) {
+    noteTap(x, y, now);
+    return;
+  }
   int len = strlen(nameBuf);
   char ch = 0;
   if (y < 31) return;
@@ -1056,7 +1126,7 @@ void tap(int x, int y, uint32_t now) {
         pageOpen(PG_MENU, now);
       }
       return;
-    case PG_NAME: keyTap(x, y, now); return;
+    case PG_NAME: case PG_WRITE: keyTap(x, y, now); return;
     case PG_FOOD: case PG_DRINKS: {
       const FoodKind k = page == PG_FOOD ? FOOD_DISH : FOOD_DRINK;
       if (bottom) {
@@ -1152,8 +1222,12 @@ void tap(int x, int y, uint32_t now) {
         else if (x >= 107 && x < 213) pageOpen(PG_INBOX, now);
       } else if (row >= 0 && sendPage * 4 + row < SEND_N) {  // back to the pet, to see it go
         const int k = sendPage * 4 + row;
+        if (k == 1) {
+          pageOpen(PG_WRITE, now);
+          return;
+        }
         if (k == 0) appSendHeart();
-        else appSendNote(QUICK[k - 1]);
+        else appSendNote(QUICK[k - 2]);
         pageClose();
       }
       return;
@@ -1223,6 +1297,10 @@ void pageOpen(Page p, uint32_t now) {
     }
     case PG_INBOX: fillInbox(); break;
     case PG_SEND: sendPage = 0; break;
+    case PG_WRITE:
+      noteBuf[0] = 0;
+      shiftOn = true;
+      break;
     case PG_SLOTS: slotMsg = "Spin to win!"; break;
     default: break;
   }
@@ -1297,7 +1375,7 @@ void pageDraw(int y0) {
     case PG_FOOD: drawFood(y0, FOOD_DISH); break;
     case PG_DRINKS: drawFood(y0, FOOD_DRINK); break;
     case PG_OUTFIT: drawOutfit(y0); break;
-    case PG_NAME: drawKeyboard(y0); break;
+    case PG_NAME: case PG_WRITE: drawKeyboard(y0); break;
     case PG_SET1: drawSet1(y0); break;
     case PG_SET2: drawSet2(y0); break;
     case PG_WIFI: drawWifi(y0); break;
