@@ -49,6 +49,8 @@ other windows, settings, help and closing it. The screen's rim lights up when th
 There's also a tray menu (the pal's face near the clock): show the clock, the pal on the
 desktop, always on top, sounds, settings, quit. On GNOME the tray needs the AppIndicator extension; the
 bar and the keys do the same things. Starting the app a second time shows the clock of the one that's running.
+While the on-screen keyboard is open (a pal's name, a note to send) the real keyboard types into it:
+Enter saves or sends, Esc cancels, and the shortcut keys wait until it closes.
 
 **New versions:** the app doesn't update itself, but it asks GitHub for the latest release a
 minute after it starts and then once a day. When there's a newer one it shows one notification,
@@ -170,6 +172,7 @@ The script is serial commands, one a line, plus:
 | `frames PREFIX N MS [ZOOM]` | N screenshots MS apart, `PREFIX-000.png` on (for a GIF) |
 | `touch X Y` / `release` | the finger down at a point, and up |
 | `boot down` / `boot up` | the BOOT button |
+| `key [shift] K` | a key on the real keyboard (`H`, `Space`, `Backspace`, `Return`), while the on-screen keyboard is open |
 
 A headless run always starts at 2026-11-23 08:00 UTC, with the clock stopped between commands,
 so a script gives the same pictures whenever it's run; `time` sets the date for a scene.

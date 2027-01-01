@@ -1444,6 +1444,33 @@ void pagePress(int x, int y, uint32_t now) {
     }
 }
 
+bool pageTyping() { return page == PG_NAME || page == PG_WRITE; }
+
+// A real key becomes a tap on the matching on-screen key, so both follow the same rules.
+void pageKey(char ch, uint32_t now) {
+  if (!pageTyping()) return;
+  const bool note = page == PG_WRITE;
+  int x = -1, y = 132;
+  if (isalpha((unsigned char)ch)) {
+    const char up = (char)toupper((unsigned char)ch);
+    static const int X0[3] = {1, 17, 48};
+    for (int row = 0; row < 3 && x < 0; row++) {
+      const char *at = strchr(KEY_ROWS[row], up);
+      if (at) x = X0[row] + (int)(at - KEY_ROWS[row]) * 32 + 15, y = 45 + row * 29;
+    }
+    shiftOn = ch == up;
+  } else if (ch == '\b') x = 285, y = 103;
+  else if (ch == 27) x = 20;
+  else if (ch == ' ') x = note ? 213 : 160;
+  else if (ch == '\n') x = 285;
+  else if (note && ch == '.') x = 93;
+  else if (note && ch == '?') x = 126;
+  else if (note && ch == '!') x = 160;
+  if (x < 0) return;
+  keyTap(x, y, now);
+  topDirty = true;
+}
+
 void pageRelease(int x, int y, uint32_t heldMs, uint32_t now) {
   repRow = -1;
   if (pressUsed) return;

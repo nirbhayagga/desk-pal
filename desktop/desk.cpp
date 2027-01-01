@@ -830,6 +830,22 @@ void toggleSound() {
 
 // ---- headless runs ----
 
+// A real key, while the on-screen keyboard is open (pages.h).
+void typeKey(SDL_Keycode k, SDL_Keymod mod, bool repeat) {
+  const bool shift = (mod & SDL_KMOD_SHIFT) != 0, caps = (mod & SDL_KMOD_CAPS) != 0;
+  char ch = 0;
+  if (k >= SDLK_A && k <= SDLK_Z) ch = (char)((shift != caps ? 'A' : 'a') + (k - SDLK_A));
+  else if (k == SDLK_SPACE) ch = ' ';
+  else if (k == SDLK_BACKSPACE) ch = '\b';
+  else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) ch = repeat ? 0 : '\n';
+  else if (k == SDLK_ESCAPE) ch = 27;
+  else if (k == SDLK_PERIOD || k == SDLK_KP_PERIOD) ch = '.';
+  else if (k == SDLK_QUESTION || (k == SDLK_SLASH && shift)) ch = '?';
+  else if (k == SDLK_EXCLAIM || (k == SDLK_1 && shift)) ch = '!';
+  if (ch) pageKey(ch, millis());
+}
+
+
 void runLoopFor(uint64_t ms) {
   const uint64_t end = virtualMs + ms;
   while (virtualMs < end) {
@@ -860,6 +876,7 @@ void feed(const std::string &line) {
 //   frames PREFIX N MS [ZOOM]   N screenshots MS apart (PREFIX-000.png ...), for a GIF
 //   touch X Y | release     the finger
 //   boot down | boot up     the BOOT button
+//   key [shift] K           a key on the real keyboard, while the on-screen one is open
 int runScript(const char *path) {
   FILE *f = fopen(path, "r");
   if (!f) {
@@ -887,6 +904,11 @@ int runScript(const char *path) {
       }
     } else if (sscanf(s.c_str(), "touch %d %d", &n1, &n2) == 2) touching = true, touchX = n1, touchY = n2;
     else if (s == "release") touching = false;
+    else if (s.compare(0, 4, "key ") == 0) {  // a real key, or "key shift K"
+      const bool shift = s.compare(4, 6, "shift ") == 0;
+      typeKey(SDL_GetKeyFromName(s.c_str() + (shift ? 10 : 4)), shift ? SDL_KMOD_LSHIFT : SDL_KMOD_NONE, false);
+      runLoopFor(50);
+    }
     else if (s == "boot down") bootKey = true;
     else if (s == "boot up") bootKey = false;
     else {
@@ -1305,6 +1327,10 @@ SDL_AppResult SDL_AppEvent(void *, SDL_Event *e) {
       }
       break;
     case SDL_EVENT_KEY_DOWN:
+      if (pageTyping()) {  // the keyboard page is open: keys write, the shortcuts wait
+        typeKey(e->key.key, e->key.mod, e->key.repeat);
+        break;
+      }
       if (e->key.repeat) break;
       switch (e->key.key) {
         case SDLK_B: bootKey = true; break;

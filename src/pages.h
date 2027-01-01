@@ -35,3 +35,6 @@ void pageUpdate(uint32_t now);  // timeouts, spinning reels, held buttons
 
 void pagePress(int x, int y, uint32_t now);  // a finger comes down on the page
 void pageRelease(int x, int y, uint32_t heldMs, uint32_t now);
+// The desktop app's real keyboard, while a page with the on-screen one is open.
+bool pageTyping();
+void pageKey(char ch, uint32_t now);  // a letter (its case is kept), space, . ? !, '\b' delete, '\n' save or send, 27 cancel
