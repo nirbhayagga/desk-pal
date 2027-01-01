@@ -63,6 +63,8 @@ void loop();
 
 bool windowPng(SDL_Renderer *r, const std::string &path);  // roam.cpp has a use for it too
 
+void netbgDeskSync();  // netbg_desk.cpp
+
 namespace {
 
 constexpr int SW = 320, SH = 240;            // the screen
@@ -832,6 +834,7 @@ void runLoopFor(uint64_t ms) {
   const uint64_t end = virtualMs + ms;
   while (virtualMs < end) {
     loop();
+    ::netbgDeskSync();  // as the windowed loop does, so a script can set a server and send to it
     if (virtualMs < end) virtualMs += 1;  // loop() delays 2 ms itself; never stand still
   }
 }

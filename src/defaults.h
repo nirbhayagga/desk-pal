@@ -166,6 +166,11 @@
 #ifndef NTFY_REPLY_TOPIC
 #define NTFY_REPLY_TOPIC ""  // hearts back from her
 #endif
+// The short notes she can send back from the board (Letters, Send), after "A heart". They go to
+// the reply topic. Plain ASCII, at most 25 letters each (one row of the screen).
+#ifndef QUICK_NOTES
+#define QUICK_NOTES "Thinking of you", "Good morning!", "Good night!", "Miss you", "Call me?", "On my way!", "Love you"
+#endif
 #ifndef NTFY_TOKEN
 #define NTFY_TOKEN ""  // an access token, for a server with logins
 #endif

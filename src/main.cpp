@@ -535,17 +535,19 @@ static void gotMessage(const netbg::Incoming &in, uint32_t now, bool night) {
 
 bool appHeartsOn() { return cfg.ntfyOn && cfg.ntfyServer[0] && cfg.ntfyReply[0]; }
 
-void appSendHeart() {
+void appSendNote(const char *text) {  // "" is a heart
   static uint32_t last = 0;
   const uint32_t now = millis();
   if (last && now - last < 10000) return;  // one at a time
   last = now;
   char from[40];
   toUtf8(cfg.owner, from, sizeof from);
-  netbg::sendHeart(from);
+  netbg::sendNote(from, text);
   petAct(ACT_LOVE, now);
   sound::play(sound::SENT);
 }
+
+void appSendHeart() { appSendNote(""); }
 
 void appCheckUpdate() { otaWanted = true; }
 
@@ -1929,7 +1931,7 @@ void loop() {
     gotMessage(msg, now, clockKnown() && getLocalTime(&lt, 0) && isNight(lt));
   }
   bool sentOk;
-  if (netbg::heartSent(sentOk)) petSay(sentOk ? "Sent! <3" : "It didn't go through. Wi-Fi?", now, 4000);
+  if (netbg::heartSent(sentOk)) petSay(sentOk ? "Sent! <3" : "It didn't go through. Wi-Fi?", now, 4000);  // a heart or a note
   // An HTTPS request on the network task borrows the band buffer (netbg.h): not while she's touching.
   if (netbg::wantsMemory() && !wasTouching) {
     canvas.deleteSprite();

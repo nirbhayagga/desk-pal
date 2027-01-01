@@ -27,7 +27,8 @@ void askWeather();                // fetch it soon; the answer comes through wea
 bool weather(Weather &out, bool &ok);  // true once per answer; ok: it worked
 bool message(Incoming &out);      // the next new message, if one came
 void sendHeart(const char *from); // to the reply topic
-bool heartSent(bool &ok);         // true once per heart, when it went out (or didn't)
+void sendNote(const char *from, const char *text);  // a short note, to the reply topic
+bool heartSent(bool &ok);         // true once per heart or note, when it went out (or didn't)
 bool messagesOn();                // a server and a topic are set
 
 }  // namespace netbg

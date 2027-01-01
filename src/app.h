@@ -18,6 +18,7 @@ void clockSetEpoch(time_t t);     // set from a phone's clock (the phone page)
 void appSettingsChanged(bool place);
 void appCheckUpdate();  // the phone page's "Check for updates": the main loop checks, and installs
 void appSendHeart();   // to the reply topic (ntfy); the pet says how it went
+void appSendNote(const char *text);  // a short note, the same way (pages: Letters, Send)
 bool appHeartsOn();    // a reply topic is set
 // For the other board of a house (house.h).
 void appNote(const char *s, uint32_t ms);  // on the line under the counter, for that long

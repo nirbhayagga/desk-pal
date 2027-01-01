@@ -56,6 +56,10 @@ tm editT = {};       // the Time page's working copy
 Page timeBack = PG_SET2;
 bool timeFromSettings = false;
 int inboxIdx[64], inboxN = 0, inboxPage = 0;
+// Letters, Send: a heart, then the short notes (defaults.h), four to a page.
+const char *const QUICK[] = {QUICK_NOTES};
+constexpr int QUICK_N = sizeof QUICK / sizeof QUICK[0], SEND_N = QUICK_N + 1;
+int sendPage = 0;
 int letterNo = -1, msgNo = -1, letterPage = 0, letterPages = 1;  // a letter, or a message (messages.h)
 uint16_t letterStart[32];
 bool letterFromInbox = false;
@@ -637,11 +641,29 @@ void drawInbox(int y0) {
   if (appHeartsOn()) {  // and a heart to send
     button(y0, 4, BOT_Y, 56, BOT_H, "<", prev ? C_TEXT : C_PANEL);
     button(y0, 64, BOT_Y, 92, BOT_H, "Back");
-    button(y0, 160, BOT_Y, 100, BOT_H, "Send <3", C_PINK);
+    button(y0, 160, BOT_Y, 100, BOT_H, "Send", C_PINK);
     button(y0, 264, BOT_Y, 52, BOT_H, ">", next ? C_TEXT : C_PANEL);
   } else {
     bottom3(y0, "<", "Back", ">", prev ? C_TEXT : C_PANEL, next ? C_TEXT : C_PANEL);
   }
+}
+
+void drawSend(int y0) {
+  title(y0, "Send a note");
+  const Canvas cv = strip();
+  for (int i = 0; i < 4; i++) {
+    const int k = sendPage * 4 + i, y = ROW_Y[i];
+    if (k >= SEND_N) break;
+    canvas.fillRoundRect(2, y - y0, 316, ROW_H, 5, C_PANEL);
+    if (k == 0) {
+      drawHeartOutlined(cv, 8, y + 6 - y0, 1, C_PINK);
+      outlinedText(canvas, "A heart", 24, y + 4 - y0, 2, C_PINK);
+    } else {
+      outlinedText(canvas, QUICK[k - 1], 8, y + 4 - y0, 2, C_TEXT);
+    }
+  }
+  const bool prev = sendPage > 0, next = (sendPage + 1) * 4 < SEND_N;
+  bottom3(y0, "<", "Back", ">", prev ? C_TEXT : C_PANEL, next ? C_TEXT : C_PANEL);
 }
 
 // A letter fills the screen: 25 letters a line, 11 lines a page.
@@ -1115,12 +1137,24 @@ void tap(int x, int y, uint32_t now) {
         const int prevEnd = hearts ? 60 : 107, nextStart = hearts ? 260 : 213;
         if (x < prevEnd && inboxPage > 0) inboxPage--;
         else if (x >= nextStart && (inboxPage + 1) * 4 < inboxN) inboxPage++;
-        else if (hearts && x >= 158 && x < nextStart) appSendHeart();
+        else if (hearts && x >= 158 && x < nextStart) pageOpen(PG_SEND, now);
         else if (x >= prevEnd && x < (hearts ? 158 : nextStart)) pageOpen(PG_MENU, now);
       } else if (row >= 0 && inboxPage * 4 + row < inboxN) {
         const int k = inboxIdx[inboxPage * 4 + row];
         if (k >= 0) pageOpenLetter(k, now, true);
         else pageOpenMessage(-2 - k, now, true);
+      }
+      return;
+    case PG_SEND:
+      if (bottom) {
+        if (x < 107 && sendPage > 0) sendPage--;
+        else if (x >= 213 && (sendPage + 1) * 4 < SEND_N) sendPage++;
+        else if (x >= 107 && x < 213) pageOpen(PG_INBOX, now);
+      } else if (row >= 0 && sendPage * 4 + row < SEND_N) {  // back to the pet, to see it go
+        const int k = sendPage * 4 + row;
+        if (k == 0) appSendHeart();
+        else appSendNote(QUICK[k - 1]);
+        pageClose();
       }
       return;
     case PG_LETTER:
@@ -1188,6 +1222,7 @@ void pageOpen(Page p, uint32_t now) {
       break;
     }
     case PG_INBOX: fillInbox(); break;
+    case PG_SEND: sendPage = 0; break;
     case PG_SLOTS: slotMsg = "Spin to win!"; break;
     default: break;
   }
@@ -1269,6 +1304,7 @@ void pageDraw(int y0) {
     case PG_PHONE: drawPhone(y0); break;
     case PG_TIME: drawTime(y0); break;
     case PG_INBOX: drawInbox(y0); break;
+    case PG_SEND: drawSend(y0); break;
     case PG_SLOTS: drawSlots(y0); break;
     case PG_CARD: drawCard(y0); break;
     default: drawMenu(y0); break;

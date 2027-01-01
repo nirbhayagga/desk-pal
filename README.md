@@ -34,7 +34,8 @@ letters in place of personal ones.
 - **Dates that matter:** a days-together counter, a birthday and an anniversary (with a
   countdown the week before), and a countdown to any date.
 - **Letters and messages:** letters arrive on their dates, and messages sent from a phone
-  through [ntfy](https://ntfy.sh) come in the same way, with a button to send a heart back.
+  through [ntfy](https://ntfy.sh) come in the same way, with a button to send a heart or a short note back
+  (Letters, Send: a list to pick from, set by `QUICK_NOTES` in `src/defaults.h`).
 - **A slot machine**, auto-brightness from the board's light sensor, and a double tap on the
   clock to turn the screen off.
 - **Nicknames:** the pals use her name now and then, taking turns with her nicknames, or each pal

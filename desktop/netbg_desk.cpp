@@ -13,6 +13,7 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include "host.h"
 #include "settings.h"
 
@@ -29,7 +30,7 @@ struct Snap {
 std::mutex mu;
 std::condition_variable wake;
 Snap settings;  // copied from cfg on the main thread
-std::deque<std::string> hearts;
+std::deque<std::pair<std::string, std::string>> hearts;  // who from, and a note ("" is a heart)
 bool wantWeather = false;
 std::deque<netbg::Incoming> inbox;
 bool weatherReady = false, weatherOk = false;
@@ -112,7 +113,7 @@ bool poll(const Snap &c) {
   return true;
 }
 
-bool heart(const Snap &c, const std::string &from) {
+bool heart(const Snap &c, const std::string &from, const std::string &text) {
   if (c.server.empty() || c.reply.empty()) return false;
   HTTPClient http;
   http.setConnectTimeout(5000);
@@ -121,14 +122,20 @@ bool heart(const Snap &c, const std::string &from) {
   auth(http, c);
   JsonDocument d;  // ntfy takes a message as JSON at the server's root
   d["topic"] = c.reply;
-  d["message"] = "❤️";
-  d["title"] = from.empty() ? std::string("A heart from your desk pal") : from + " sent you a heart";
-  d["tags"][0] = "heart";
+  if (!text.empty()) {
+    d["message"] = text;
+    d["title"] = from.empty() ? std::string("From your desk pal") : from + " says";
+    d["tags"][0] = "speech_balloon";
+  } else {
+    d["message"] = "❤️";
+    d["title"] = from.empty() ? std::string("A heart from your desk pal") : from + " sent you a heart";
+    d["tags"][0] = "heart";
+  }
   String body;
   serializeJson(d, body);
   http.addHeader("Content-Type", "application/json");
   const int code = http.POST(body);
-  Serial.printf("ntfy: heart sent, HTTP %d\n", code);
+  Serial.printf("ntfy: %s sent, HTTP %d\n", text.empty() ? "heart" : "note", code);
   return code == 200;
 }
 
@@ -137,14 +144,14 @@ void task() {
   int fails = 0;
   for (;;) {
     Snap c;
-    std::string from;
+    std::string from, note;
     bool doHeart = false, doWeather = false;
     {
       std::unique_lock<std::mutex> l(mu);
       wake.wait_for(l, std::chrono::seconds(1), [] { return !paused && (!hearts.empty() || wantWeather); });
       if (paused) continue;
       c = settings;
-      if (!hearts.empty()) from = hearts.front(), hearts.pop_front(), doHeart = true;
+      if (!hearts.empty()) from = hearts.front().first, note = hearts.front().second, hearts.pop_front(), doHeart = true;
       doWeather = wantWeather;
       wantWeather = false;
     }
@@ -158,7 +165,7 @@ void task() {
       weatherReady = true;
     }
     if (doHeart) {
-      const bool sent = heart(c, from);
+      const bool sent = heart(c, from, note);
       std::lock_guard<std::mutex> l(mu);
       heartsDone.push_back(sent);
     }
@@ -240,9 +247,11 @@ bool netbg::message(Incoming &out) {
   return true;
 }
 
-void netbg::sendHeart(const char *from) {
+void netbg::sendHeart(const char *from) { sendNote(from, ""); }
+
+void netbg::sendNote(const char *from, const char *text) {
   std::lock_guard<std::mutex> l(mu);
-  hearts.push_back(from ? from : "");
+  hearts.emplace_back(from ? from : "", text ? text : "");
   wake.notify_one();
 }
 

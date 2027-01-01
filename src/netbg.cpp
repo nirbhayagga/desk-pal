@@ -15,6 +15,7 @@ enum JobKind : uint8_t { J_WEATHER, J_HEART };
 struct Job {
   JobKind kind;
   char from[40];
+  char text[48];  // a note; "" is a heart
 };
 struct WeatherAnswer {
   Weather w;
@@ -129,22 +130,29 @@ bool poll(const Snap &c) {
   return true;
 }
 
-bool heart(const Snap &c, const char *from) {
+// A heart, or a short note when text isn't empty.
+bool heart(const Snap &c, const char *from, const char *text) {
   if (!c.server[0] || !c.reply[0]) return false;
   HTTPClient http;
   NetworkClientSecure tls;
   if (!open(http, tls, root(c) + "/", c)) return false;
   JsonDocument d;  // ntfy takes a message as JSON at the server's root
   d["topic"] = c.reply;
-  d["message"] = "❤️";
-  d["title"] = from[0] ? String(from) + " sent you a heart" : String("A heart from your desk pal");
-  d["tags"][0] = "heart";
+  if (text[0]) {
+    d["message"] = text;
+    d["title"] = from[0] ? String(from) + " says" : String("From your desk pal");
+    d["tags"][0] = "speech_balloon";
+  } else {
+    d["message"] = "❤️";
+    d["title"] = from[0] ? String(from) + " sent you a heart" : String("A heart from your desk pal");
+    d["tags"][0] = "heart";
+  }
   String body;
   serializeJson(d, body);
   http.addHeader("Content-Type", "application/json");
   const int code = http.POST(body);
   http.end();
-  Serial.printf("ntfy: heart sent, HTTP %d\n", code);
+  Serial.printf("ntfy: %s sent, HTTP %d\n", text[0] ? "note" : "heart", code);
   return code == 200;
 }
 
@@ -185,7 +193,7 @@ void task(void *) {
       // One borrowed stretch covers both: a heart, then a look for new messages.
       const bool ok = up && borrow(c);
       if (heartDue) {
-        const bool sent = ok && heart(c, j.from);
+        const bool sent = ok && heart(c, j.from, j.text);
         xQueueOverwrite(heartQ, &sent);
       }
       if (ok && c.on && c.topic[0]) {
@@ -228,7 +236,7 @@ void netbg::lendMemory(uint32_t maxMs) {
 }
 
 void netbg::askWeather() {
-  const Job j = {J_WEATHER, ""};
+  const Job j = {J_WEATHER, "", ""};
   xQueueSend(jobs, &j, 0);
 }
 
@@ -242,9 +250,12 @@ bool netbg::weather(Weather &out, bool &ok) {
 
 bool netbg::message(Incoming &out) { return xQueueReceive(msgQ, &out, 0) == pdTRUE; }
 
-void netbg::sendHeart(const char *from) {
-  Job j = {J_HEART, ""};
+void netbg::sendHeart(const char *from) { sendNote(from, ""); }
+
+void netbg::sendNote(const char *from, const char *text) {
+  Job j = {J_HEART, "", ""};
   snprintf(j.from, sizeof j.from, "%s", from);
+  snprintf(j.text, sizeof j.text, "%s", text);
   xQueueSend(jobs, &j, 0);
 }
 
